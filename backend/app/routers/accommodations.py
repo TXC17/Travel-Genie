@@ -6,6 +6,7 @@ capacity calculations, and budget deduction insights.
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -105,18 +106,28 @@ def get_accommodation_recommendations_query(
     db: Session = Depends(get_db),
 ):
     """Convenience GET endpoint for accommodation recommendations."""
-    req = AccommodationRecommendationRequest(
-        destination_id=destination_id,
-        check_in_date=check_in_date,
-        check_out_date=check_out_date,
-        party_size=party_size,
-        total_budget=total_budget,
-        accommodation_budget=accommodation_budget,
-        intercity_transport_cost=intercity_transport_cost,
-        budget_tier=budget_tier,
-        category=category,
-        preferred_type=preferred_type,
-        trip_id=trip_id,
-        itinerary_id=itinerary_id,
-    )
+    try:
+        req = AccommodationRecommendationRequest(
+            destination_id=destination_id,
+            check_in_date=check_in_date,
+            check_out_date=check_out_date,
+            party_size=party_size,
+            total_budget=total_budget,
+            accommodation_budget=accommodation_budget,
+            intercity_transport_cost=intercity_transport_cost,
+            budget_tier=budget_tier,
+            category=category,
+            preferred_type=preferred_type,
+            trip_id=trip_id,
+            itinerary_id=itinerary_id,
+        )
+    except ValidationError as exc:
+        safe_errors = [
+            {"loc": list(err.get("loc", ())), "msg": str(err.get("msg", "")), "type": str(err.get("type", ""))}
+            for err in exc.errors()
+        ]
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=safe_errors,
+        )
     return AccommodationService.get_recommendations(db=db, request=req)

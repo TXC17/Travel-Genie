@@ -681,7 +681,7 @@ class IntercityTransportService:
                 reason_parts.append(f"Well-suited for party size")
 
             if not reason_parts:
-                reason_parts.append(f"Balanced balance of {opt.estimated_duration_hours} hrs journey and ₹{opt.estimated_cost_per_person:,.0f} per-person cost")
+                reason_parts.append(f"Balanced trade-off of {opt.estimated_duration_hours} hrs journey and ₹{opt.estimated_cost_per_person:,.0f} per-person cost")
 
             opt.recommendation_reason = ". ".join(reason_parts) + "."
 

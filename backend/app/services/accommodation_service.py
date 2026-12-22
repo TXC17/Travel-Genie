@@ -111,7 +111,7 @@ class AccommodationService:
                 itin = (
                     db.query(Itinerary)
                     .filter(Itinerary.trip_id == request.trip_id)
-                    .order_by(Itinerary.created_at.desc())
+                    .order_by(Itinerary.is_current.desc(), Itinerary.version.desc(), Itinerary.created_at.desc())
                     .first()
                 )
 
@@ -740,8 +740,8 @@ class AccommodationService:
                 )
             )
 
-        # Sort recommendations by match_score descending
-        recommendation_items.sort(key=lambda item: item.match_score, reverse=True)
+        # Sort recommendations by match_score descending with deterministic ID tie-breaker
+        recommendation_items.sort(key=lambda item: (-item.match_score, str(item.accommodation.id)))
 
         # Summary generation
         top_name = recommendation_items[0].accommodation.name if recommendation_items else "lodging options"

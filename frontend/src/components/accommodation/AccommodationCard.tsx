@@ -153,7 +153,7 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
         </div>
 
         {/* Tier Presentation Strip (AUDIT-08 Part 7) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-neutral-850/80 border border-slate-100 dark:border-neutral-800 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-neutral-800/80 border border-slate-100 dark:border-neutral-800 text-xs">
           <div className="flex items-center gap-2">
             <span
               className={`px-2 py-0.5 rounded-md font-black uppercase text-[10px] tracking-wider ${
@@ -201,7 +201,7 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
 
         {/* Stay & Room Capacity Metrics Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
-          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-850 border border-slate-100 dark:border-neutral-800 flex flex-col">
+          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-800 flex flex-col">
             <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase flex items-center gap-1">
               <Calendar className="w-3 h-3" /> Duration
             </span>
@@ -210,7 +210,7 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
             </span>
           </div>
 
-          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-850 border border-slate-100 dark:border-neutral-800 flex flex-col">
+          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-800 flex flex-col">
             <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase flex items-center gap-1">
               <Users className="w-3 h-3" /> Capacity
             </span>
@@ -219,7 +219,7 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
             </span>
           </div>
 
-          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-850 border border-slate-100 dark:border-neutral-800 flex flex-col">
+          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-800 flex flex-col">
             <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase flex items-center gap-1">
               <DollarSign className="w-3 h-3" /> Budget Fit
             </span>
@@ -234,7 +234,7 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
             </span>
           </div>
 
-          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-850 border border-slate-100 dark:border-neutral-800 flex flex-col">
+          <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-800 flex flex-col">
             <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase flex items-center gap-1">
               💰 Remaining
             </span>

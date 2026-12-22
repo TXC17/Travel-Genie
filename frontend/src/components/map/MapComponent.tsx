@@ -242,7 +242,11 @@ export const MapComponent: React.FC<MapComponentProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-amber-500 font-bold">★</span>
-                    <span>{accommodation.rating} / 5.0</span>
+                    <span>
+                      {accommodation.rating !== null && accommodation.rating !== undefined && accommodation.rating > 0
+                        ? `${accommodation.rating.toFixed(1)} / 5.0`
+                        : 'Guest ratings unavailable'}
+                    </span>
                   </div>
                 </div>
               </div>

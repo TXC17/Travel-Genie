@@ -7,6 +7,7 @@ from datetime import datetime, date
 from typing import Optional, List, Dict, Any
 from app.schemas.destination import DestinationResponse
 from app.schemas.accommodation import AccommodationResponse
+from app.schemas.attraction import AttractionResponse
 
 
 class TripPreferenceSchema(BaseModel):
@@ -93,8 +94,60 @@ class TripResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PersistedItineraryItemSchema(BaseModel):
+    id: str
+    attraction_id: str
+    visit_order: int
+    arrival_time: str
+    departure_time: str
+    visit_duration_hours: float
+    travel_time_from_prev_hours: float
+    distance_from_prev_km: float
+    item_cost: float
+    crowd_estimate_score: float
+    crowd_level: str
+    visit_notes: Optional[str] = None
+    attraction: Optional[AttractionResponse] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PersistedItineraryDaySchema(BaseModel):
+    id: str
+    day_number: int
+    date: str
+    cluster_id: int
+    day_travel_distance_km: float
+    day_travel_duration_hours: float
+    day_sightseeing_duration_hours: float
+    day_estimated_cost: float
+    recommended_transport: str
+    transport_reason: Optional[str] = None
+    items: List[PersistedItineraryItemSchema] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PersistedItinerarySchema(BaseModel):
+    id: str
+    trip_id: str
+    version: int
+    is_current: bool
+    total_estimated_cost: float
+    total_travel_distance_km: float
+    total_travel_duration_hours: float
+    total_sightseeing_duration_hours: float
+    optimization_metrics: Dict[str, Any] = Field(default_factory=dict)
+    explanation_summary: Optional[str] = None
+    created_at: Optional[datetime] = None
+    days: List[PersistedItineraryDaySchema] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class TripDetailResponse(TripResponse):
     destination: DestinationResponse
     selected_accommodation: Optional[AccommodationResponse] = None
     has_itinerary: bool = False
     latest_itinerary_id: Optional[str] = None
+    itineraries: List[PersistedItinerarySchema] = Field(default_factory=list)

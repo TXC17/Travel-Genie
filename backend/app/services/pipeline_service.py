@@ -337,7 +337,7 @@ class PlanningPipelineService:
                     visit_duration_hours=item.visit_duration_hours,
                     travel_time_from_prev_hours=item.travel_time_from_prev_hours,
                     distance_from_prev_km=item.distance_from_prev_km,
-                    item_cost=item.item_admission_fee,
+                    item_cost=item.item_admission_fee if item.item_admission_fee is not None else 0.0,
                     crowd_estimate_score=item.crowd_estimate_score,
                     crowd_level=item.crowd_level,
                     visit_notes=item.visit_notes,

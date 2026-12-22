@@ -34,10 +34,10 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
   const chatInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isAuthenticated && !sessionId) {
+    if (isOpen && isAuthenticated && !sessionId) {
       initSession();
     }
-  }, [isAuthenticated]);
+  }, [isOpen, isAuthenticated, sessionId]);
 
   useEffect(() => {
     if (isOpen) {

@@ -125,34 +125,38 @@ class ConversationalEngine:
 
         # D. Direct / Standalone number or number word (e.g. user replies "3", "three", "for 3", "just 2", "staying 4")
         if not duration_days:
-            # Check if input is a simple phrase like "3", "for 3", "just 3", "make it 3", "three"
-            isolated_num_match = re.search(r"\b(?:for|just|around|about|staying|make it)?\s*(\d{1,2})\b", text_lower)
+            # Exclude party-size phrases (e.g., "for 2 people") and currency/budget indicators
+            text_no_party = re.sub(
+                r"\b\d+\s*(?:people|persons|travelers|travellers|friends|adults|members|of\s+us)\b",
+                "",
+                text_lower,
+            )
+            isolated_num_match = re.search(r"\b(?:for|just|around|about|staying|make it)?\s*(\d{1,2})\b", text_no_party)
             if isolated_num_match:
                 candidate_val = int(isolated_num_match.group(1))
                 # Ensure it is in plausible day range (1-14) and not a currency/budget indicator
                 if 1 <= candidate_val <= 14:
-                    # Check that it's not accompanied by budget keywords
-                    if not re.search(r"(?:rs|inr|₹|budget|k\b|000)", text_lower):
+                    if not re.search(r"(?:rs\.?|inr|₹|budget|\d+\s*k\b|000)", text_no_party):
                         duration_days = candidate_val
 
         if not duration_days:
             # Check standalone number words: "three", "for two", "four"
             for word, num in self.NUMBER_WORDS.items():
                 if re.search(r"\b" + word + r"\b", text_lower):
-                    if not re.search(r"(?:rs|inr|₹|budget|thousand|k\b)", text_lower):
+                    if not re.search(r"(?:rs\.?|inr|₹|budget|thousand|\d+\s*k\b)", text_lower):
                         duration_days = num
                         break
 
         # 3. Extract Budget
         budget = None
         budget_match = re.search(
-            r"(?:rs\.?|inr|₹|budget(?:\s+of|\s+is|\s+below|\s+under)?)\s*[:=]?\s*(\d+[\d,]*)(?:\s*k)?",
+            r"(?:rs\.?|inr|₹|budget(?:\s+of|\s+is|\s+below|\s+under)?)\s*[:=]?\s*(\d+[\d,]*)(\s*k\b)?",
             text_lower,
         )
         if budget_match:
             raw_b = budget_match.group(1).replace(",", "")
             val = float(raw_b)
-            if "k" in text_lower and val < 1000:
+            if budget_match.group(2) and val < 1000:
                 val *= 1000
             budget = val
         else:
@@ -289,6 +293,10 @@ class ConversationalEngine:
                 interests=merged_interests,
                 pace=merged_pace,
                 preferred_transport=merged_transport,
+                start_date=extracted.start_date or previous_constraints.start_date,
+                travel_month=extracted.travel_month or previous_constraints.travel_month,
+                max_daily_travel_hours=extracted.max_daily_travel_hours or previous_constraints.max_daily_travel_hours,
+                budget_tier=extracted.budget_tier or previous_constraints.budget_tier,
                 is_complete=(len(missing) == 0),
                 missing_fields=missing,
                 clarification_question=clarification,

@@ -3,10 +3,14 @@ Application Configuration and Environment Settings.
 Uses Pydantic Settings for strict validation of runtime variables.
 """
 
+from pathlib import Path
 from typing import List, Union
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import json
+
+_ROOT_ENV = Path(__file__).resolve().parent.parent.parent.parent / ".env"
+_ENV_FILES = (str(_ROOT_ENV), ".env") if _ROOT_ENV.exists() else (".env",)
 
 
 class Settings(BaseSettings):
@@ -66,7 +70,7 @@ class Settings(BaseSettings):
         return ["*"]
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_ENV_FILES,
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore"

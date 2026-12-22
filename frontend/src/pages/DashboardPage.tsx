@@ -224,14 +224,14 @@ export const DashboardPage: React.FC = () => {
                 className="liquid-btn px-5 py-3 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-400 dark:hover:bg-emerald-300 text-white dark:text-black font-extrabold rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md cursor-pointer"
               >
                 <Plus className="w-4 h-4 text-white dark:text-black" />
-                <span>+ Plan New Trip</span>
+                <span>Plan New Trip</span>
               </Link>
               <Link
                 to="/chat"
-                className="liquid-btn px-5 py-3 bg-white hover:bg-slate-50 dark:bg-neutral-900 dark:hover:bg-neutral-850 text-slate-900 dark:text-white font-bold rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-sm border-2 border-emerald-400/80 dark:border-neutral-800 cursor-pointer"
+                className="liquid-btn px-5 py-3 bg-white hover:bg-slate-50 dark:bg-neutral-900 dark:hover:bg-neutral-800 text-slate-900 dark:text-white font-bold rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-sm border-2 border-emerald-400/80 dark:border-neutral-800 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-                <span>💬 AI Assistant</span>
+                <span>AI Assistant</span>
               </Link>
             </div>
           </div>

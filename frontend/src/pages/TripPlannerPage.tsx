@@ -219,7 +219,7 @@ export const TripPlannerPage: React.FC = () => {
               className={`liquid-btn flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer select-none ${
                 step === 1
                   ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black shadow-md shadow-emerald-600/25 dark:shadow-emerald-500/30 ring-2 ring-emerald-500/30 dark:ring-emerald-400/50'
-                  : 'bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-850 text-slate-700 dark:text-neutral-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-slate-200 dark:border-neutral-800'
+                  : 'bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-slate-200 dark:border-neutral-800'
               }`}
               title="Go to 1. Destination"
             >
@@ -236,7 +236,7 @@ export const TripPlannerPage: React.FC = () => {
               className={`liquid-btn flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer select-none ${
                 step === 2
                   ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black shadow-md shadow-emerald-600/25 dark:shadow-emerald-500/30 ring-2 ring-emerald-500/30 dark:ring-emerald-400/50'
-                  : 'bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-850 text-slate-700 dark:text-neutral-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-slate-200 dark:border-neutral-800'
+                  : 'bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-slate-200 dark:border-neutral-800'
               }`}
               title="Go to 2. Constraints"
             >
@@ -254,7 +254,7 @@ export const TripPlannerPage: React.FC = () => {
               className={`liquid-btn flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer select-none ${
                 step === 3
                   ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black shadow-md shadow-emerald-600/25 dark:shadow-emerald-500/30 ring-2 ring-emerald-500/30 dark:ring-emerald-400/50'
-                  : 'bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-850 text-slate-700 dark:text-neutral-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-slate-200 dark:border-neutral-800'
+                  : 'bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 hover:text-emerald-800 dark:hover:text-emerald-300 border border-slate-200 dark:border-neutral-800'
               }`}
               title="Go to 3. AI Optimization"
             >
@@ -315,6 +315,7 @@ export const TripPlannerPage: React.FC = () => {
                       if (selectedDestination !== dest.id) {
                         setSelectedDestination(dest.id);
                         setSelectedAccommodation(null);
+                        setRecommendations([]);
                       }
                     }}
                     className={`liquid-card p-5 rounded-2xl border-2 cursor-pointer relative ${
@@ -704,7 +705,11 @@ export const TripPlannerPage: React.FC = () => {
                       </h4>
                     </div>
                     <span className="text-xs font-black text-slate-900 dark:text-white shrink-0 bg-white dark:bg-neutral-900 px-2.5 py-1 rounded-xl border-2 border-slate-200 dark:border-neutral-800 shadow-xs">
-                      {rec.attraction.entry_fee > 0 ? `₹${rec.attraction.entry_fee}` : 'Free Entry 🎉'}
+                      {rec.attraction.entry_fee === null || rec.attraction.entry_fee === undefined
+                        ? 'Fee Unverified'
+                        : rec.attraction.entry_fee > 0
+                        ? `₹${rec.attraction.entry_fee}`
+                        : 'Free Entry 🎉'}
                     </span>
                   </div>
 

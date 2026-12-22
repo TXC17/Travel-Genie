@@ -15,10 +15,14 @@ from app.schemas.trip import (
     TripResponse,
     TripDetailResponse,
     TripPreferenceSchema,
+    PersistedItinerarySchema,
+    PersistedItineraryDaySchema,
+    PersistedItineraryItemSchema,
 )
+from app.schemas.attraction import AttractionResponse
 from app.schemas.destination import DestinationResponse
 from app.schemas.accommodation import AccommodationResponse
-from app.core.exceptions import EntityNotFoundException, TravelGenieException
+from app.core.exceptions import EntityNotFoundException, TravelGenieException, AuthorizationException
 
 
 class TripService:
@@ -137,10 +141,76 @@ class TripService:
 
     @staticmethod
     def get_trip_by_id(db: Session, trip_id: str, user_id: Optional[str] = None) -> TripDetailResponse:
-        """Fetch full trip detail by ID."""
+        """Fetch full trip detail by ID, enforcing ownership or trip membership."""
         trip = db.query(Trip).filter(Trip.id == trip_id).first()
         if not trip:
             raise EntityNotFoundException("Trip", trip_id)
+
+        if user_id and trip.creator_id != user_id:
+            is_member = any(m.user_id == user_id for m in (trip.members or []))
+            if not is_member:
+                raise AuthorizationException("Not authorized to view this trip.")
+
+        sorted_itineraries = sorted(
+            trip.itineraries or [],
+            key=lambda it: (bool(it.is_current), int(it.version or 0), it.created_at.isoformat() if it.created_at else ""),
+            reverse=True,
+        )
+
+        serialized_itineraries: List[PersistedItinerarySchema] = []
+        for it in sorted_itineraries:
+            day_schemas: List[PersistedItineraryDaySchema] = []
+            for d in sorted(it.days or [], key=lambda x: x.day_number):
+                item_schemas: List[PersistedItineraryItemSchema] = []
+                for item in sorted(d.items or [], key=lambda x: x.visit_order):
+                    item_schemas.append(
+                        PersistedItineraryItemSchema(
+                            id=item.id,
+                            attraction_id=item.attraction_id,
+                            visit_order=item.visit_order,
+                            arrival_time=item.arrival_time,
+                            departure_time=item.departure_time,
+                            visit_duration_hours=item.visit_duration_hours,
+                            travel_time_from_prev_hours=item.travel_time_from_prev_hours,
+                            distance_from_prev_km=item.distance_from_prev_km,
+                            item_cost=item.item_cost,
+                            crowd_estimate_score=item.crowd_estimate_score,
+                            crowd_level=item.crowd_level,
+                            visit_notes=item.visit_notes,
+                            attraction=AttractionResponse.model_validate(item.attraction) if item.attraction else None,
+                        )
+                    )
+                day_schemas.append(
+                    PersistedItineraryDaySchema(
+                        id=d.id,
+                        day_number=d.day_number,
+                        date=d.date,
+                        cluster_id=d.cluster_id,
+                        day_travel_distance_km=d.day_travel_distance_km,
+                        day_travel_duration_hours=d.day_travel_duration_hours,
+                        day_sightseeing_duration_hours=d.day_sightseeing_duration_hours,
+                        day_estimated_cost=d.day_estimated_cost,
+                        recommended_transport=d.recommended_transport,
+                        transport_reason=d.transport_reason,
+                        items=item_schemas,
+                    )
+                )
+            serialized_itineraries.append(
+                PersistedItinerarySchema(
+                    id=it.id,
+                    trip_id=it.trip_id,
+                    version=it.version,
+                    is_current=it.is_current,
+                    total_estimated_cost=it.total_estimated_cost,
+                    total_travel_distance_km=it.total_travel_distance_km,
+                    total_travel_duration_hours=it.total_travel_duration_hours,
+                    total_sightseeing_duration_hours=it.total_sightseeing_duration_hours,
+                    optimization_metrics=it.optimization_metrics or {},
+                    explanation_summary=it.explanation_summary,
+                    created_at=it.created_at,
+                    days=day_schemas,
+                )
+            )
 
         response = TripDetailResponse(
             id=trip.id,
@@ -158,8 +228,9 @@ class TripService:
             selected_accommodation=AccommodationResponse.model_validate(trip.selected_accommodation) if trip.selected_accommodation else None,
             preferences=TripPreferenceSchema.model_validate(trip.preferences) if trip.preferences else None,
             destination=DestinationResponse.model_validate(trip.destination),
-            has_itinerary=len(trip.itineraries) > 0,
-            latest_itinerary_id=trip.itineraries[0].id if trip.itineraries else None,
+            has_itinerary=len(serialized_itineraries) > 0,
+            latest_itinerary_id=serialized_itineraries[0].id if serialized_itineraries else None,
+            itineraries=serialized_itineraries,
             created_at=trip.created_at,
         )
         return response

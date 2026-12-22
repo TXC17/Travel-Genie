@@ -98,7 +98,7 @@ export const LandingPage: React.FC = () => {
 
             <Link
               to="/chat"
-              className="liquid-btn px-6 py-3.5 bg-white hover:bg-slate-50 dark:bg-neutral-900 dark:hover:bg-neutral-850 text-slate-900 dark:text-white font-bold rounded-xl border-2 border-emerald-400/80 dark:border-neutral-800 shadow-sm transition-all flex items-center gap-2 text-sm cursor-pointer"
+              className="liquid-btn px-6 py-3.5 bg-white hover:bg-slate-50 dark:bg-neutral-900 dark:hover:bg-neutral-800 text-slate-900 dark:text-white font-bold rounded-xl border-2 border-emerald-400/80 dark:border-neutral-800 shadow-sm transition-all flex items-center gap-2 text-sm cursor-pointer"
             >
               <Sparkles className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
               <span>Try AI Chat Planner</span>
@@ -133,7 +133,7 @@ export const LandingPage: React.FC = () => {
 
           {/* Month Quick Badge / Active Summary */}
           {seasonalData && (
-            <div className="liquid-card shrink-0 bg-white dark:bg-neutral-900 text-slate-900 dark:text-white px-4 py-3 rounded-2xl shadow-md border border-slate-200 dark:border-neutral-850 flex items-center gap-3">
+            <div className="liquid-card shrink-0 bg-white dark:bg-neutral-900 text-slate-900 dark:text-white px-4 py-3 rounded-2xl shadow-md border border-slate-200 dark:border-neutral-800 flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-black text-sm border border-emerald-200/60 dark:border-emerald-500/30">
                 {MONTH_NAMES_SHORT[selectedMonth]}
               </div>
@@ -172,7 +172,7 @@ export const LandingPage: React.FC = () => {
                   className={`liquid-btn py-2.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                     isSelected
                       ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black font-extrabold shadow-md shadow-emerald-600/25 dark:shadow-emerald-500/30 ring-2 ring-emerald-500/30 dark:ring-emerald-400/50 scale-105'
-                      : 'bg-white dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-850 text-slate-700 dark:text-neutral-200 hover:text-emerald-900 dark:hover:text-emerald-300 border border-slate-300/70 dark:border-neutral-800 hover:border-emerald-400 dark:hover:border-emerald-500/60 shadow-xs'
+                      : 'bg-white dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-200 hover:text-emerald-900 dark:hover:text-emerald-300 border border-slate-300/70 dark:border-neutral-800 hover:border-emerald-400 dark:hover:border-emerald-500/60 shadow-xs'
                   }`}
                 >
                   <span className="text-base">{item.emoji}</span>
@@ -353,7 +353,7 @@ export const LandingPage: React.FC = () => {
             </div>
             <h3 className="font-bold text-slate-900 dark:text-white text-base">Phase 7: AI & Replanning</h3>
             <p className="text-xs text-slate-600 dark:text-neutral-400 leading-relaxed">
-              Gemini NLU & NLG explanation layer with contextual constraint merging and structured replanning audit diffs.
+              Deterministic constraint extraction & template explanation engine with contextual merging, replanning diffs, and Gemini config readiness.
             </p>
           </div>
         </div>

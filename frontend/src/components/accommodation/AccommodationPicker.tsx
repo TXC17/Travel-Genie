@@ -49,14 +49,15 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('All');
 
-  // Compute check-out date
+  // Compute check-out date (UTC-safe to prevent timezone day shifts)
   const computeCheckOutDate = (start: string, days: number): string => {
     try {
-      const d = new Date(start);
-      if (isNaN(d.getTime())) {
+      const parts = start.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) {
         return start;
       }
-      d.setDate(d.getDate() + Math.max(days, 1));
+      const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      d.setUTCDate(d.getUTCDate() + Math.max(days, 1));
       return d.toISOString().split('T')[0];
     } catch {
       return start;
@@ -226,7 +227,7 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
                   className={`liquid-btn px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
                     selectedCategory === cat.id
                       ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black font-extrabold shadow-sm'
-                      : 'bg-slate-100 dark:bg-neutral-850 hover:bg-slate-200 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 border border-slate-200 dark:border-neutral-800'
+                      : 'bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 border border-slate-200 dark:border-neutral-800'
                   }`}
                 >
                   {cat.label}
@@ -247,7 +248,7 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
                   className={`liquid-btn px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
                     selectedType === t
                       ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black font-extrabold shadow-sm'
-                      : 'bg-slate-100 dark:bg-neutral-850 hover:bg-slate-200 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 border border-slate-200 dark:border-neutral-800'
+                      : 'bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-300 border border-slate-200 dark:border-neutral-800'
                   }`}
                 >
                   {t}

@@ -287,7 +287,7 @@ class IntraDayRouteOptimizer:
                 search_parameters.local_search_metaheuristic = (
                     routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
                 )
-                search_parameters.time_limit.milliseconds = 500
+                search_parameters.time_limit.FromMilliseconds(500)
 
                 solution = routing.SolveWithParameters(search_parameters)
 
@@ -747,12 +747,15 @@ class IntraDayRouteOptimizer:
 
                 return day_schedule, deferred_attractions
 
-            # 5. Day is Infeasible: Prune the lowest MCDM-scoring attraction
+            # 5. Day is Infeasible: Prune the lowest MCDM-scoring attraction (deterministic ID tie-breaker)
             lowest_idx = 0
+            lowest_key = (float("inf"), "")
             lowest_score = float("inf")
             for idx, a in enumerate(candidate_attractions):
                 score = mcdm_scores.get(a.id, float(a.popularity_score or 0.5))
-                if score < lowest_score:
+                cand_key = (score, str(a.id))
+                if cand_key < lowest_key:
+                    lowest_key = cand_key
                     lowest_score = score
                     lowest_idx = idx
 

@@ -25,7 +25,7 @@ export const DeferredAttractionsCard: React.FC<DeferredAttractionsCardProps> = (
           </div>
           <div>
             <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
-              {deferredAttractions.length} Stops Deferred (Schedule Feasibility Protection)
+              {deferredAttractions.length} {deferredAttractions.length === 1 ? 'Stop' : 'Stops'} Deferred (Schedule Feasibility Protection)
             </h4>
             <p className="text-xs text-amber-700 dark:text-amber-400">
               The optimizer automatically deferred lower-priority stops to prevent pace overload or closing-hour violations.

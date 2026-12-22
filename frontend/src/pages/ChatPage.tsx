@@ -33,6 +33,8 @@ export const ChatPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [latestDiff, setLatestDiff] = useState<any>(null);
   const [latestItinerary, setLatestItinerary] = useState<MultiDayTripOptimizationResponse | null>(null);
+  const [latestItineraryId, setLatestItineraryId] = useState<string | null>(null);
+  const [latestConstraints, setLatestConstraints] = useState<any>(null);
 
   // Renaming state
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -219,6 +221,8 @@ export const ChatPage: React.FC = () => {
 
       if (response.itinerary) {
         setLatestItinerary(response.itinerary);
+        setLatestItineraryId(response.persisted_itinerary_id || null);
+        setLatestConstraints(response.extracted_constraints || null);
         // Refresh sessions to get any auto-updated title
         const refreshedList = await chatService.getSessions();
         setSessions(refreshedList);
@@ -244,9 +248,10 @@ export const ChatPage: React.FC = () => {
         state: {
           generatedData: {
             trip_id: latestItinerary.trip_id,
-            itinerary_id: latestItinerary.trip_id,
+            itinerary_id: latestItineraryId || latestItinerary.trip_id,
             title: `${latestItinerary.destination_id.toUpperCase()} Itinerary`,
             destination_id: latestItinerary.destination_id,
+            constraints: latestConstraints || undefined,
             itinerary: latestItinerary,
           },
         },

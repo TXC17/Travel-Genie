@@ -47,6 +47,12 @@ class ChatService:
         self, db: Session, user_id: str, request: ChatSessionCreateRequest
     ) -> ChatSession:
         """Create a new conversational planning session for a user."""
+        if request.trip_id:
+            trip = db.query(Trip).filter(Trip.id == request.trip_id).first()
+            if not trip:
+                raise EntityNotFoundException("Trip", request.trip_id)
+            if trip.creator_id != user_id:
+                raise AuthorizationException("Not authorized to link chat session to this trip")
         session = ChatSession(
             user_id=user_id,
             trip_id=request.trip_id,
@@ -488,6 +494,7 @@ class ChatService:
             itinerary_data=optimized_itinerary,
             session=session,
         )
+        optimized_itinerary.trip_id = session.trip_id
 
         # 8. Natural Language Explanation
         explanation = self.conversation_engine.generate_explanation(

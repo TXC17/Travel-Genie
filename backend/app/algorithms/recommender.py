@@ -40,7 +40,16 @@ class MCDMRecommender:
         if not user_interests:
             return 0.5  # Neutral prior if no specific interests stated
 
-        user_set = {i.lower().strip() for i in user_interests}
+        INTEREST_ALIASES = {
+            "religious": "culture_religious",
+            "beach": "coastal",
+        }
+        user_set = set()
+        for raw_i in user_interests:
+            term = raw_i.lower().strip()
+            user_set.add(term)
+            if term in INTEREST_ALIASES:
+                user_set.add(INTEREST_ALIASES[term])
         
         # Build binary/term frequency attraction features dictionary
         attr_terms = {attraction_category.lower().strip(): 1.0}
@@ -213,9 +222,9 @@ class MCDMRecommender:
 
             scored_results.append((composite, attr, breakdown_obj))
 
-        # Sort descending by composite score, then by popularity
+        # Sort descending by composite score, then popularity, with deterministic ID tie-breaker
         scored_results.sort(
-            key=lambda item: (item[0], item[1].popularity_score), reverse=True
+            key=lambda item: (item[0], float(item[1].popularity_score or 0.0), str(item[1].id)), reverse=True
         )
 
         response_list: List[ScoredAttractionResponse] = []

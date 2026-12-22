@@ -106,29 +106,96 @@ export const ItineraryPage: React.FC = () => {
         setDurationDays(trip.number_of_days);
       }
 
-      // Reconstruct or extract latest itinerary
+      // Reconstruct or extract current/latest itinerary from persisted DB shape
       if (trip.itineraries && trip.itineraries.length > 0) {
         const latest = trip.itineraries[0];
-        // Convert to MultiDayTripOptimizationResponse shape
+        const party = trip.party_size || 1;
+        const reconstructedDays = (latest.days || []).map((d: any) => {
+          const isLeisure = d.cluster_id === -1 || d.recommended_transport === 'leisure';
+          const reconstructedItems = (d.items || []).map((it: any) => {
+            const fee = it.item_cost ?? it.item_admission_fee ?? null;
+            return {
+              ...it,
+              attraction: it.attraction || {
+                id: it.attraction_id,
+                name: (it.attraction_id || 'Attraction').replace(/_/g, ' '),
+                category: 'general',
+                latitude: 0,
+                longitude: 0,
+              },
+              item_admission_fee: fee,
+              item_group_admission_fee: fee !== null ? fee * party : null,
+              admission_fee_status: fee === null ? 'unknown' : fee > 0 ? 'paid' : 'free',
+              is_fee_verified: Boolean(it.attraction?.is_verified),
+              waiting_time_hours: it.waiting_time_hours ?? 0,
+            };
+          });
+          const admTotal = reconstructedItems.reduce(
+            (sum: number, it: any) => sum + (it.item_group_admission_fee || 0),
+            0
+          );
+          const dayTotal = d.day_estimated_cost ?? d.day_total_estimated_cost ?? 0;
+          return {
+            day_number: d.day_number,
+            date: d.date,
+            cluster_id: d.cluster_id,
+            attraction_count: reconstructedItems.length,
+            feasibility_status: isLeisure ? 'LEISURE_DAY' : d.feasibility_status || 'FEASIBLE',
+            recommended_transport: d.recommended_transport || 'auto',
+            day_start_time: isLeisure ? '10:00' : reconstructedItems[0]?.arrival_time || '09:00',
+            day_end_time: isLeisure
+              ? '18:00'
+              : reconstructedItems[reconstructedItems.length - 1]?.departure_time || '17:00',
+            total_sightseeing_duration_hours: d.day_sightseeing_duration_hours ?? d.total_sightseeing_duration_hours ?? 0,
+            total_travel_duration_hours: d.day_travel_duration_hours ?? d.total_travel_duration_hours ?? 0,
+            total_waiting_duration_hours: 0,
+            total_day_duration_hours:
+              (d.day_sightseeing_duration_hours ?? 0) + (d.day_travel_duration_hours ?? 0),
+            total_travel_distance_km: d.day_travel_distance_km ?? d.total_travel_distance_km ?? 0,
+            day_estimated_admission_cost: admTotal,
+            day_estimated_transit_cost: Math.max(0, Math.round((dayTotal - admTotal) * 100) / 100),
+            day_total_estimated_cost: dayTotal,
+            route_sequence: reconstructedItems.map((_: any, i: number) => i),
+            ordered_attractions: reconstructedItems.map((it: any) => it.attraction),
+            optimization_metrics: d.optimization_metrics || {
+              original_route_distance_km: d.day_travel_distance_km ?? 0,
+              optimized_route_distance_km: d.day_travel_distance_km ?? 0,
+              distance_reduction_km: 0,
+              distance_reduction_pct: isLeisure ? 0 : latest.optimization_metrics?.distance_reduction_pct || 0,
+              original_travel_time_hours: d.day_travel_duration_hours ?? 0,
+              optimized_travel_time_hours: d.day_travel_duration_hours ?? 0,
+              travel_time_reduction_hours: 0,
+              solver_status: isLeisure ? 'LEISURE_DAY' : 'PERSISTED',
+            },
+            items: reconstructedItems,
+            legs: d.legs || [],
+            constraint_violations: [],
+          };
+        });
+
         setItineraryData({
           destination_id: trip.destination_id,
           trip_id: trip.id,
-          total_days: latest.days?.length || 1,
-          total_scheduled_attractions: latest.days?.reduce((acc: number, d: any) => acc + (d.items?.length || 0), 0) || 0,
-          total_deferred_attractions: 0,
+          total_days: reconstructedDays.length || 1,
+          total_scheduled_attractions: reconstructedDays.reduce(
+            (acc: number, d: any) => acc + (d.items?.length || 0),
+            0
+          ),
+          total_deferred_attractions: latest.optimization_metrics?.total_deferred_attractions || 0,
           total_travel_distance_km: latest.total_travel_distance_km || 0,
           total_travel_duration_hours: latest.total_travel_duration_hours || 0,
           total_sightseeing_duration_hours: latest.total_sightseeing_duration_hours || 0,
-          total_day_duration_hours: (latest.total_travel_duration_hours || 0) + (latest.total_sightseeing_duration_hours || 0),
+          total_day_duration_hours:
+            (latest.total_travel_duration_hours || 0) + (latest.total_sightseeing_duration_hours || 0),
           total_estimated_cost: latest.total_estimated_cost || 0,
           aggregate_distance_reduction_pct: latest.optimization_metrics?.distance_reduction_pct || 0,
-          days: latest.days || [],
+          days: reconstructedDays,
           deferred_attractions: [],
         });
       }
 
       if (trip.selected_accommodation && !selectedAccommodation) {
-        const nights = trip.number_of_days ? Math.max(1, trip.number_of_days - 1) : 2;
+        const nights = trip.number_of_days ? Math.max(1, trip.number_of_days) : 2;
         const capacity = trip.selected_accommodation.room_capacity || 2;
         const rooms = Math.ceil(trip.party_size / Math.max(1, capacity));
         const cost = trip.selected_accommodation.price_per_night * nights * rooms;
@@ -205,7 +272,7 @@ export const ItineraryPage: React.FC = () => {
               {itineraryData.destination_id}
             </span>
             <span>&bull;</span>
-            <span>{itineraryData.total_days} Sightseeing Days</span>
+            <span>{itineraryData.total_days} {itineraryData.total_days === 1 ? 'Day' : 'Days'}</span>
             <span>&bull;</span>
             <span>{itineraryData.total_scheduled_attractions} Scheduled Stops</span>
           </p>
