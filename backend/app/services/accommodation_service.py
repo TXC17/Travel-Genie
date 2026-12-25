@@ -76,6 +76,8 @@ class AccommodationService:
 
         if request.itinerary_days:
             for day in request.itinerary_days:
+                if str(day.get("day_type") or "").upper() in ("LEISURE_DAY", "REST_DAY"):
+                    continue
                 items = day.get("items") or []
                 ordered_attrs = day.get("ordered_attractions") or []
                 day_coords = []
@@ -119,6 +121,8 @@ class AccommodationService:
 
             if itin and itin.days:
                 for d in sorted(itin.days, key=lambda x: x.day_number):
+                    if str(getattr(d, "day_type", None) or "").upper() in ("LEISURE_DAY", "REST_DAY"):
+                        continue
                     day_coords = []
                     for item in sorted(d.items, key=lambda x: x.visit_order):
                         if (
@@ -189,8 +193,6 @@ class AccommodationService:
             Accommodation.is_active == True,
         )
 
-        if min_rating is not None:
-            query = query.filter(Accommodation.rating >= min_rating)
         if max_price_per_night is not None:
             query = query.filter(Accommodation.price_per_night <= max_price_per_night)
         if accommodation_type is not None:
@@ -205,13 +207,20 @@ class AccommodationService:
             raw_data = cls._load_fallback_accommodations(dest_norm)
             results = []
             for item in raw_data:
-                if min_rating is not None and item.get("rating") is not None and item.get("rating", 0) < min_rating:
-                    continue
                 if max_price_per_night is not None and item.get("price_per_night", 0) > max_price_per_night:
                     continue
                 if accommodation_type is not None and accommodation_type.lower() not in item.get("accommodation_type", "").lower():
                     continue
                 results.append(AccommodationResponse(**item))
+
+        # Apply min_rating AFTER sanitizing unavailable-rating storage sentinels to None
+        if min_rating is not None:
+            results = [
+                r for r in results
+                if r.rating is not None
+                and r.rating_status != "unavailable"
+                and r.rating >= min_rating
+            ]
 
         # Filter by category if requested
         if category:
@@ -334,8 +343,40 @@ class AccommodationService:
         elif len(candidates) == 0 and request.preferred_type:
             category_data_status = f"No verified {request.preferred_type.title()} properties are currently available for {destination_name}."
 
-        # If strict filtering produced nothing and user did not specify a category, tier, max price, or type, relax filters
-        if not candidates and norm_cat == "all" and not request.budget_tier and not request.preferred_type and request.max_price_per_night is None:
+        # Additional real-data stay filters (applied only when explicitly requested)
+        if request.private_rooms_only:
+            candidates = [
+                c for c in candidates
+                if (c.pricing_model or "per_room").lower() != "per_bed"
+                and c.accommodation_type.lower() != "hostel"
+            ]
+        if request.dormitories_only:
+            candidates = [
+                c for c in candidates
+                if (c.pricing_model or "per_room").lower() == "per_bed"
+                or c.accommodation_type.lower() == "hostel"
+            ]
+        if request.family_friendly:
+            candidates = [
+                c for c in candidates
+                if c.room_capacity >= 3
+                or any(k in " ".join(c.amenities).lower() for k in ("family", "kids", "apartment", "villa"))
+                or any(k in c.accommodation_type.lower() for k in ("resort", "homestay", "villa", "apartment"))
+            ]
+
+        # If strict filtering produced nothing and user did not specify any filter, relax filters
+        has_explicit_filter = any([
+            norm_cat != "all",
+            bool(request.budget_tier),
+            bool(request.preferred_type),
+            request.max_price_per_night is not None,
+            request.min_rating is not None,
+            bool(request.private_rooms_only),
+            bool(request.dormitories_only),
+            bool(request.family_friendly),
+            bool(request.within_budget_only),
+        ])
+        if not candidates and not has_explicit_filter:
             candidates = list(all_dest_inventory)
 
         # 3. Determine budget tier & allocation limit
@@ -509,16 +550,56 @@ class AccommodationService:
                 is_within_budget = True
                 budget_fit_score = 0.85
 
-            # Rating score (Honest: neutral 0.70 if unrated, never assume 5.0 or 0.0)
+            # Rating normalization & Bayesian confidence-aware score
+            # Neutral 0.70 prior when unrated; dampens tiny review counts and undocumented volumes
             has_valid_rating = (
                 acc.rating is not None
                 and acc.rating > 0.0
                 and prov_dict.get("rating_status") != "unavailable"
             )
+            rating_prior = 3.9
+            smoothing_m = 50.0
             if has_valid_rating:
-                rating_score = round(min(max(acc.rating / 5.0, 0.0), 1.0), 3)
+                r_orig = prov_dict.get("rating_original")
+                r_scale = prov_dict.get("rating_scale")
+                r_source = prov_dict.get("rating_source")
+                is_floor = bool(prov_dict.get("review_count_is_floor", False))
+                if r_orig is not None and r_scale == 10:
+                    norm_r = min(max(float(r_orig) / 2.0, 1.0), 5.0)
+                    base_disp = f"{float(r_orig):.1f} / 10"
+                else:
+                    norm_r = min(max(float(acc.rating), 1.0), 5.0)
+                    base_disp = f"{norm_r:.1f} / 5"
+                if r_source:
+                    base_disp = f"{base_disp} ({r_source})"
+                rev_c = acc.review_count
+                if rev_c is not None and rev_c > 0:
+                    rating_confidence = round(rev_c / (rev_c + smoothing_m), 3)
+                    bayes_r = (rev_c / (rev_c + smoothing_m)) * norm_r + (smoothing_m / (rev_c + smoothing_m)) * rating_prior
+                    plus = "+" if is_floor else ""
+                    rating_display = f"{base_disp} · {rev_c:,}{plus} reviews"
+                else:
+                    rating_confidence = 0.35
+                    bayes_r = 0.55 * norm_r + 0.45 * rating_prior
+                    rating_display = base_disp
+                rating_score = round(min(max(bayes_r / 5.0, 0.0), 1.0), 3)
             else:
+                rating_confidence = 0.0
                 rating_score = 0.70
+                rating_display = "Guest ratings unavailable"
+
+            # Unknown pricing safety (never treat unknown tariff as ₹0 or cheapest)
+            is_unknown_price = (str(prov_dict.get("pricing_status") or "").lower() == "unknown")
+            if is_unknown_price:
+                is_within_budget = False
+                is_within_total = False
+                budget_fit_score = 0.40
+
+            p_min = prov_dict.get("price_range_min")
+            p_max = prov_dict.get("price_range_max")
+            estimated_price_range: Optional[str] = None
+            if p_min is not None and p_max is not None and float(p_max) > float(p_min):
+                estimated_price_range = f"{format_inr(float(p_min))}–{format_inr(float(p_max))}/night"
 
             # Amenities score
             if request.required_amenities:
@@ -748,12 +829,17 @@ class AccommodationService:
                     )
 
             if has_valid_rating:
+                r_source = prov_dict.get("rating_source")
+                src_note = f" from {r_source}" if r_source else ""
                 if acc.review_count:
-                    reasons.append(f"{acc.rating:.1f}★ rating based on {acc.review_count} documented guest reviews")
+                    plus = "+" if prov_dict.get("review_count_is_floor") else ""
+                    reasons.append(f"{acc.rating:.1f}★ rating{src_note} based on {acc.review_count:,}{plus} documented guest reviews")
                 else:
-                    reasons.append(f"{acc.rating:.1f}★ documented guest rating")
+                    reasons.append(f"{acc.rating:.1f}★ documented guest rating{src_note}")
             else:
                 reasons.append("Guest ratings unavailable (scored on verified tariff and documented amenities)")
+            if is_unknown_price:
+                reasons.append("Tariff unverified / pricing unavailable — confirm rates directly before booking")
 
             reasons.append(f"{len(acc.amenities)} documented amenities: {', '.join(acc.amenities[:4])}{'...' if len(acc.amenities) > 4 else ''}")
 
@@ -821,23 +907,122 @@ class AccommodationService:
                     is_within_total_budget=is_within_total,
                     can_accommodate_group=can_accommodate_group,
                     verified_total_capacity=verified_total_cap,
+                    rating_display=rating_display,
+                    normalized_rating_score=rating_score if has_valid_rating else None,
+                    rating_confidence=rating_confidence,
+                    has_verified_rating=has_valid_rating,
+                    is_unknown_price=is_unknown_price,
+                    estimated_price_range=estimated_price_range,
                     availability_disclaimer=AVAILABILITY_DISCLAIMER,
                 )
             )
 
-        # Sort deterministically:
-        # 1. Properties with verified insufficient total capacity go last
-        # 2. Match score descending (incorporates progressive total-budget overrun penalty)
-        # 3. Lower total cost, then accommodation ID tie-breaker
+        # Optional within-total-budget strict filter (never silently hides options unless user opted in)
+        if request.within_budget_only and request.total_budget is not None:
+            recommendation_items = [
+                it for it in recommendation_items
+                if not it.is_unknown_price and it.is_within_total_budget is True
+            ]
+
+        # Compute evidence-based earned badges (max 3 per card; never issue 'Guaranteed Group Availability')
+        priced_eligible = [
+            it for it in recommendation_items
+            if it.can_accommodate_group is not False and not it.is_unknown_price
+        ]
+        lowest_cost_id = (
+            min(priced_eligible, key=lambda x: (x.total_cost, x.accommodation.id)).accommodation.id
+            if priced_eligible
+            else None
+        )
+        best_value_pool = [it for it in priced_eligible if it.has_verified_rating and it.normalized_rating_score is not None]
+        best_value_id = (
+            max(
+                best_value_pool,
+                key=lambda x: (
+                    (x.normalized_rating_score or 0.0) / max((x.stay_cost_per_traveler or x.total_cost) / 1000.0, 0.5),
+                    -x.total_cost,
+                ),
+            ).accommodation.id
+            if best_value_pool
+            else None
+        )
+        lowest_travel_pool = [it for it in priced_eligible if it.estimated_total_hotel_transit_km is not None]
+        lowest_travel_id = (
+            min(lowest_travel_pool, key=lambda x: (x.estimated_total_hotel_transit_km or 9999.0, x.accommodation.id)).accommodation.id
+            if (is_itinerary_aware and len(lowest_travel_pool) >= 2)
+            else None
+        )
+        top_overall_id = (
+            max(
+                priced_eligible,
+                key=lambda x: (x.match_score, -x.total_cost, x.accommodation.id),
+            ).accommodation.id
+            if priced_eligible
+            else None
+        )
+        for it in recommendation_items:
+            earned: List[str] = []
+            if it.accommodation.id == top_overall_id:
+                earned.append("Recommended Overall")
+            if it.accommodation.id == lowest_cost_id:
+                earned.append("Lowest Estimated Price")
+            if lowest_travel_id and it.accommodation.id == lowest_travel_id:
+                earned.append("Lowest Estimated Travel")
+            if it.estimated_distance_to_activity_center_km is not None and it.estimated_distance_to_activity_center_km <= 8.0:
+                earned.append("Centrally Located")
+            if it.has_verified_rating and it.accommodation.rating is not None and it.accommodation.rating >= 4.3:
+                earned.append("Highly Rated")
+            if best_value_id and it.accommodation.id == best_value_id:
+                earned.append("Best Value")
+            if it.category == "Ultra-Luxury":
+                star = it.accommodation.star_classification
+                if (star and star >= 5) or it.price_per_night >= 12000:
+                    earned.append("Luxury Stay")
+                else:
+                    earned.append("Premium Stay")
+            elif it.category == "Ultra-Budget":
+                earned.append("Budget Friendly")
+            if request.total_budget is not None and not it.is_unknown_price:
+                earned.append("Within Budget" if it.is_within_total_budget else "Above Budget")
+            it.badges = earned[:3]
+
+        # Deterministic sort honoring requested sort_by (unknown capacity & unknown price always last)
+        sort_key_mode = (request.sort_by or "recommended").strip().lower()
+
         def _sort_key(item: AccommodationRecommendationItem):
             cap_rank = 0 if item.can_accommodate_group is False else 1
-            return (-cap_rank, -item.match_score, item.total_cost, str(item.accommodation.id))
+            unk_price = 1 if item.is_unknown_price else 0
+            if sort_key_mode == "price_asc":
+                return (-cap_rank, unk_price, item.total_cost, str(item.accommodation.id))
+            if sort_key_mode == "price_desc":
+                return (-cap_rank, unk_price, -item.total_cost, str(item.accommodation.id))
+            if sort_key_mode == "rating_desc":
+                return (
+                    -cap_rank,
+                    0 if item.has_verified_rating else 1,
+                    -(item.normalized_rating_score or 0.0),
+                    -(item.accommodation.rating or 0.0),
+                    item.total_cost,
+                    str(item.accommodation.id),
+                )
+            if sort_key_mode == "closest_center":
+                d = item.estimated_distance_to_activity_center_km
+                return (-cap_rank, 1 if d is None else 0, d if d is not None else 99999.0, item.total_cost, str(item.accommodation.id))
+            if sort_key_mode == "lowest_travel":
+                t = item.estimated_total_hotel_transit_km
+                return (-cap_rank, 1 if t is None else 0, t if t is not None else 99999.0, item.total_cost, str(item.accommodation.id))
+            if sort_key_mode == "best_value":
+                r_norm = item.normalized_rating_score if item.has_verified_rating else 0.70
+                denom = max((item.stay_cost_per_traveler or item.total_cost) / 1000.0, 0.5)
+                val_ratio = (r_norm or 0.70) / denom
+                return (-cap_rank, unk_price, -val_ratio, item.total_cost, str(item.accommodation.id))
+            return (-cap_rank, unk_price, -item.match_score, item.total_cost, str(item.accommodation.id))
 
         recommendation_items.sort(key=_sort_key)
 
         # Classify explicit Case A-H status and alternatives (never silently empty!)
         eligible_items = [it for it in recommendation_items if it.can_accommodate_group is not False]
-        lowest_cost_item = min(eligible_items, key=lambda x: (x.total_cost, x.accommodation.id)) if eligible_items else None
+        lowest_cost_item = min(priced_eligible, key=lambda x: (x.total_cost, x.accommodation.id)) if priced_eligible else None
         over_budget_items = [
             it for it in recommendation_items
             if (request.total_budget is not None and not it.is_within_total_budget)

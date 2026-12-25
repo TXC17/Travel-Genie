@@ -122,7 +122,7 @@ def test_honest_unknown_fee_and_unavailable_rating_handling(db_session):
     assert "IMD" not in str(mumbai_jan.provenance)
     assert mumbai_jan.provenance.get("verification_status") == "WORKBOOK_SUITABILITY_ONLY"
 
-    # Check accommodation rating honesty
+    # Check accommodation rating honesty across BOTH unrated baseline and source-verified Jaipur properties
     req = AccommodationRecommendationRequest(
         destination_id="jaipur",
         budget=25000,
@@ -132,8 +132,23 @@ def test_honest_unknown_fee_and_unavailable_rating_handling(db_session):
     )
     acc_resp = AccommodationService.get_recommendations(db_session, req)
     assert len(acc_resp.recommendations) >= 2
-    for item in acc_resp.recommendations:
+    unrated_items = [
+        it for it in acc_resp.recommendations
+        if it.accommodation.rating_status == "unavailable"
+    ]
+    rated_items = [
+        it for it in acc_resp.recommendations
+        if it.accommodation.rating_status != "unavailable"
+    ]
+    assert len(unrated_items) >= 1
+    assert len(rated_items) >= 1
+    for item in unrated_items:
+        assert item.accommodation.rating is None
+        assert item.has_verified_rating is False
         assert any("unavailable" in r.lower() for r in item.match_reasons)
+    for item in rated_items:
+        assert item.has_verified_rating is True
+        assert item.rating_display is not None and "unavailable" not in item.rating_display.lower()
 
 
 def test_island_transport_rules_sri_vijaya_puram():

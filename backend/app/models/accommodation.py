@@ -82,3 +82,90 @@ class Accommodation(Base, TimestampMixin):
         prov = self.provenance if isinstance(self.provenance, dict) else {}
         val = prov.get("verified_total_capacity")
         return int(val) if val is not None else None
+
+    @property
+    def locality(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("locality")
+
+    @property
+    def address(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("address")
+
+    @property
+    def rating_original(self) -> Optional[float]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("rating_original")
+        return float(val) if val is not None else None
+
+    @property
+    def rating_scale(self) -> Optional[int]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("rating_scale")
+        return int(val) if val is not None else None
+
+    @property
+    def rating_source(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("rating_source")
+
+    @property
+    def rating_status(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("rating_status")
+
+    @property
+    def review_count_is_floor(self) -> bool:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return bool(prov.get("review_count_is_floor", False))
+
+    @property
+    def star_classification(self) -> Optional[int]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("star_classification")
+        return int(val) if val is not None else None
+
+    @property
+    def official_website(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("official_website") or self.booking_url
+
+    @property
+    def price_range_min(self) -> Optional[float]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("price_range_min")
+        return float(val) if val is not None else None
+
+    @property
+    def price_range_max(self) -> Optional[float]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("price_range_max")
+        return float(val) if val is not None else None
+
+    @property
+    def pricing_status(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("pricing_status")
+
+    @property
+    def coordinate_verification_status(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("coordinate_verification_status")
+
+    @property
+    def last_verified_date(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("last_verified_date") or prov.get("verification_date")
+
+    @property
+    def booking_note(self) -> Optional[str]:
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return prov.get("booking_note")
+
+    @property
+    def effective_rating(self) -> Optional[float]:
+        """Verified/documented guest rating in [1.0, 5.0], or None when rating_status='unavailable'."""
+        if self.rating_status == "unavailable" or self.rating is None:
+            return None
+        return float(self.rating)

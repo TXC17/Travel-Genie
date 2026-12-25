@@ -119,7 +119,10 @@ def test_accommodation_recommendations_group_capacity(client):
         capacity = rec["accommodation"]["room_capacity"]
         expected_rooms = -(-5 // capacity)  # ceiling division
         assert rec["rooms_needed"] == expected_rooms
-        assert rec["total_cost"] == 2 * rec["price_per_night"] * expected_rooms
+        if rec.get("pricing_model") == "per_bed" and rec["accommodation"].get("price_per_bed"):
+            assert rec["total_cost"] == 2 * rec["accommodation"]["price_per_bed"] * rec["beds_needed"]
+        else:
+            assert rec["total_cost"] == 2 * rec["price_per_night"] * expected_rooms
 
 
 def test_accommodation_recommendations_budget_deduction(client):
@@ -574,8 +577,11 @@ def test_itinerary_aware_budget_and_capacity_constraints(db_session):
     for r in res.recommendations:
         # Rooms needed must accommodate 5 people
         assert r.rooms_needed * r.accommodation.room_capacity >= 5
-        # Total cost is 2 nights * price_per_night * rooms_needed
-        assert r.total_cost == 2 * r.price_per_night * r.rooms_needed
+        # Total cost honors per-bed billing when provenance specifies it, else room-based billing
+        if r.pricing_model == "per_bed" and r.accommodation.price_per_bed:
+            assert r.total_cost == 2 * r.accommodation.price_per_bed * r.beds_needed
+        else:
+            assert r.total_cost == 2 * r.price_per_night * r.rooms_needed
         if r.total_cost > 4000.0:
             assert r.is_within_budget is False
 
@@ -664,7 +670,7 @@ def test_accommodation_recommendations_category_ultra_budget(client):
 
 
 def test_accommodation_recommendations_category_ultra_luxury(client):
-    """Verify Ultra-Luxury recommendations return premium properties and explain luxury indicators."""
+    """Verify Ultra-Luxury recommendations return genuine premium properties and explain luxury indicators."""
     payload = {
         "destination_id": "hampi",
         "check_in_date": "2026-11-01",
@@ -677,17 +683,15 @@ def test_accommodation_recommendations_category_ultra_luxury(client):
     assert response.status_code == 200
     data = response.json()
     assert data["budget_context"]["selected_category"] == "Ultra-Luxury"
-    assert len(data["recommendations"]) == 1
-    top = data["recommendations"][0]
-    assert top["category"] == "Ultra-Luxury"
-    assert top["accommodation"]["name"] == "Evolve Back Kamalapura Palace"
-    assert top["total_cost"] == 2 * top["price_per_night"] * 1
-    reason_text = " ".join(top["match_reasons"])
-    assert "Ultra-Luxury" in reason_text
-    assert "Recommended for premium luxury" in reason_text
-    # Check data status notice explains dataset scope
-    assert data["category_data_status"] is not None
-    assert "1 verified Ultra-Luxury benchmark" in data["category_data_status"]
+    assert len(data["recommendations"]) >= 1
+    names = {rec["accommodation"]["name"] for rec in data["recommendations"]}
+    assert "Evolve Back Kamalapura Palace" in names
+    for rec in data["recommendations"]:
+        assert rec["category"] == "Ultra-Luxury"
+        assert rec["total_cost"] == 2 * rec["price_per_night"] * rec["rooms_needed"]
+        reason_text = " ".join(rec["match_reasons"])
+        assert "Ultra-Luxury" in reason_text
+        assert "Recommended for premium luxury" in reason_text
 
 
 def test_accommodation_unrated_missing_rating_handled_honestly(db_session):
@@ -770,7 +774,10 @@ def test_accommodation_category_switching_preserves_capacity_and_itinerary_suita
         assert r.category == "Ultra-Budget"
         assert r.nights == 3
         assert r.rooms_needed * r.accommodation.room_capacity >= 4
-        assert r.total_cost == 3 * r.price_per_night * r.rooms_needed
+        if r.pricing_model == "per_bed" and r.accommodation.price_per_bed:
+            assert r.total_cost == 3 * r.accommodation.price_per_bed * r.beds_needed
+        else:
+            assert r.total_cost == 3 * r.price_per_night * r.rooms_needed
         assert r.estimated_daily_hotel_transit_km is not None
         assert r.road_winding_factor == 1.30
 
@@ -790,7 +797,10 @@ def test_accommodation_category_switching_preserves_capacity_and_itinerary_suita
         assert r.category == "Moderate / Mid-Range"
         assert r.nights == 3
         assert r.rooms_needed * r.accommodation.room_capacity >= 4
-        assert r.total_cost == 3 * r.price_per_night * r.rooms_needed
+        if r.pricing_model == "per_bed" and r.accommodation.price_per_bed:
+            assert r.total_cost == 3 * r.accommodation.price_per_bed * r.beds_needed
+        else:
+            assert r.total_cost == 3 * r.price_per_night * r.rooms_needed
         assert r.estimated_daily_hotel_transit_km is not None
 
 

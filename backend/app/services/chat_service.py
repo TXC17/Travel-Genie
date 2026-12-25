@@ -416,7 +416,8 @@ class ChatService:
 
         # 4b. Handle deterministic informational budget/accommodation queries without overwriting trip state
         special_intent = self.conversation_engine.detect_budget_or_stay_intent(request.content)
-        if special_intent and (current_constraints.destination_id or (prev_constraints and prev_constraints.destination_id)):
+        existing_t = db.query(Trip).filter(Trip.id == session.trip_id).first() if session.trip_id else None
+        if special_intent and (current_constraints.destination_id or (prev_constraints and prev_constraints.destination_id) or (existing_t and existing_t.destination_id)):
             from datetime import date, timedelta
             from app.core.money import format_inr, calculate_nights, calculate_checkout_date_for_nights
             from app.schemas.budget import BudgetEstimateRequest
@@ -424,12 +425,34 @@ class ChatService:
             from app.services.budget_estimation_service import BudgetEstimationService
             from app.services.accommodation_service import AccommodationService
 
-            q_dest = current_constraints.destination_id or prev_constraints.destination_id
-            q_days = current_constraints.duration_days or (prev_constraints.duration_days if prev_constraints else 3) or 3
-            q_party = current_constraints.party_size or (prev_constraints.party_size if prev_constraints else 1) or 1
-            q_budget = current_constraints.total_budget or (prev_constraints.total_budget if prev_constraints else None)
-            q_start = current_constraints.start_date or (prev_constraints.start_date if prev_constraints else "2026-11-01") or "2026-11-01"
-            existing_t = db.query(Trip).filter(Trip.id == session.trip_id).first() if session.trip_id else None
+            q_dest = (
+                current_constraints.destination_id
+                or (prev_constraints.destination_id if prev_constraints else None)
+                or (existing_t.destination_id if existing_t else None)
+            )
+            q_days = (
+                current_constraints.duration_days
+                or (prev_constraints.duration_days if prev_constraints else None)
+                or (existing_t.number_of_days if existing_t else 3)
+                or 3
+            )
+            q_party = (
+                current_constraints.party_size
+                or (prev_constraints.party_size if prev_constraints else None)
+                or (existing_t.party_size if existing_t else 1)
+                or 1
+            )
+            q_budget = (
+                current_constraints.total_budget
+                or (prev_constraints.total_budget if prev_constraints else None)
+                or (existing_t.total_budget if existing_t else None)
+            )
+            q_start = (
+                current_constraints.start_date
+                or (prev_constraints.start_date if prev_constraints else None)
+                or (str(existing_t.start_date) if existing_t and existing_t.start_date else "2026-11-01")
+                or "2026-11-01"
+            )
             q_acc_id = existing_t.selected_accommodation_id if (existing_t and existing_t.destination_id == q_dest) else None
 
             budget_svc = BudgetEstimationService()
@@ -476,11 +499,63 @@ class ChatService:
                         f"• **Estimated Total Expenditure**: {format_inr(est.estimated_total_expenditure or 0)} ({est.estimate_completeness.replace('_', ' ')})\n"
                         + (f"• **Remaining / Shortfall**: {format_inr(est.remaining_budget)} left" if (est.remaining_budget or 0) >= 0 else f"• **Shortfall**: Needs an additional {format_inr(est.budget_shortfall or 0)}")
                     )
-            elif special_intent == "cheapest_accommodation":
+            elif special_intent in (
+                "cheapest_accommodation",
+                "cheapest_good_reviews",
+                "central_accommodation",
+                "luxury_accommodation",
+                "moderate_accommodation",
+                "hostel_under_budget",
+                "highest_rated_affordable",
+                "family_accommodation",
+            ):
                 if est.nights == 0:
                     reply_text = f"No overnight accommodation is normally required for this 1-day {est.destination_name} itinerary."
                 else:
+                    import re as _re
                     checkout = calculate_checkout_date_for_nights(q_start, est.nights)
+                    cat_filter = None
+                    sort_mode = "recommended"
+                    dorm_only = False
+                    fam_only = False
+                    max_ppn = None
+                    within_only = False
+                    title = f"Recommended Stays in {est.destination_name}"
+
+                    if special_intent == "cheapest_accommodation":
+                        sort_mode = "price_asc"
+                        title = f"Cheapest Suitable Stay in {est.destination_name}"
+                    elif special_intent == "cheapest_good_reviews":
+                        sort_mode = "best_value"
+                        cat_filter = "ultra_budget"
+                        title = f"Affordable Well-Reviewed Stays in {est.destination_name}"
+                    elif special_intent == "central_accommodation":
+                        sort_mode = "lowest_travel"
+                        title = f"Centrally Located Stays in {est.destination_name}"
+                    elif special_intent == "luxury_accommodation":
+                        cat_filter = "ultra_luxury"
+                        sort_mode = "rating_desc"
+                        title = f"Ultra-Luxury Stays in {est.destination_name}"
+                    elif special_intent == "moderate_accommodation":
+                        cat_filter = "moderate"
+                        sort_mode = "recommended"
+                        title = f"Moderate / Mid-Range Stays in {est.destination_name}"
+                    elif special_intent == "hostel_under_budget":
+                        dorm_only = True
+                        sort_mode = "price_asc"
+                        cap_m = _re.search(r"(?:below|under|less\s+than|max)\s*(?:₹|rs\.?|inr)?\s*(\d{3,6})", request.content.lower())
+                        if cap_m:
+                            max_ppn = float(cap_m.group(1))
+                        title = f"Budget Hostels & Dorms in {est.destination_name}" + (f" (under {format_inr(max_ppn)}/night)" if max_ppn else "")
+                    elif special_intent == "highest_rated_affordable":
+                        sort_mode = "rating_desc"
+                        within_only = q_budget is not None
+                        title = f"Highest-Rated Affordable Stays in {est.destination_name}"
+                    elif special_intent == "family_accommodation":
+                        fam_only = True
+                        sort_mode = "recommended"
+                        title = f"Family-Friendly Stays in {est.destination_name}"
+
                     acc_res = AccommodationService.get_recommendations(
                         db=db,
                         request=AccommodationRecommendationRequest(
@@ -489,20 +564,56 @@ class ChatService:
                             check_out_date=checkout,
                             party_size=q_party,
                             total_budget=q_budget,
+                            category=cat_filter,
+                            sort_by=sort_mode,
+                            dormitories_only=dorm_only,
+                            family_friendly=fam_only,
+                            max_price_per_night=max_ppn,
+                            within_budget_only=within_only,
+                            trip_id=session.trip_id if existing_t else None,
                         ),
                     )
-                    low = acc_res.lowest_cost_option
-                    if low:
+                    recs = acc_res.recommendations[:3]
+                    if special_intent == "cheapest_accommodation" and acc_res.lowest_cost_option:
+                        low = acc_res.lowest_cost_option
+                        unit_lbl = low.pricing_unit
+                        units = low.beds_needed if (low.pricing_model == "per_bed" and low.beds_needed) else low.rooms_needed
+                        rate_val = (low.accommodation.price_per_bed if (low.pricing_model == "per_bed" and low.accommodation.price_per_bed) else low.price_per_night)
                         reply_text = (
-                            f"🏨 **Cheapest Suitable Stay in {est.destination_name}** ({q_party} traveller{'s' if q_party > 1 else ''}, {est.nights} night{'s' if est.nights != 1 else ''}):\n"
+                            f"🏨 **{title}** ({q_party} traveller{'s' if q_party > 1 else ''}, {est.nights} night{'s' if est.nights != 1 else ''}):\n"
                             f"• **{low.accommodation.name}** ({low.category})\n"
-                            f"• **Requirement**: {low.rooms_needed} {low.pricing_unit}{'s' if low.rooms_needed != 1 else ''} × {format_inr(low.price_per_night)}/night × {low.nights} night{'s' if low.nights != 1 else ''}\n"
+                            f"• **Requirement**: {units} {unit_lbl}{'s' if units != 1 else ''} × {format_inr(rate_val)}/{unit_lbl}/night × {low.nights} night{'s' if low.nights != 1 else ''}\n"
                             f"• **Total Estimated Stay Cost**: {format_inr(low.total_cost)} ({format_inr(low.stay_cost_per_traveler or 0)}/traveller)\n"
+                            f"• **Rating**: {low.rating_display or 'Guest ratings unavailable'}\n"
                             + (f"• **Budget Status**: {'Within budget' if low.is_within_total_budget else f'Exceeds total budget by {format_inr(low.budget_shortfall or 0)}'}\n" if q_budget is not None else "")
                             + f"\n*{acc_res.availability_disclaimer}*"
                         )
+                    elif recs:
+                        lines = [
+                            f"🏨 **{title}** ({q_party} traveller{'s' if q_party > 1 else ''}, {est.nights} night{'s' if est.nights != 1 else ''}):"
+                        ]
+                        for idx, it in enumerate(recs, 1):
+                            unit_lbl = it.pricing_unit
+                            units = it.beds_needed if (it.pricing_model == "per_bed" and it.beds_needed) else it.rooms_needed
+                            rate_val = (it.accommodation.price_per_bed if (it.pricing_model == "per_bed" and it.accommodation.price_per_bed) else it.price_per_night)
+                            loc_str = f" · ~{it.estimated_distance_to_activity_center_km} km from itinerary center" if it.estimated_distance_to_activity_center_km is not None else ""
+                            bud_str = ""
+                            if q_budget is not None and it.is_within_total_budget is not None:
+                                bud_str = " · Within budget" if it.is_within_total_budget else f" · Over by {format_inr(it.budget_shortfall or 0)}"
+                            lines.append(
+                                f"{idx}. **{it.accommodation.name}** ({it.category}) — {format_inr(it.total_cost)} total "
+                                f"({units} {unit_lbl}{'s' if units != 1 else ''} × {format_inr(rate_val)}/{unit_lbl}/night) · "
+                                f"{it.rating_display or 'Guest ratings unavailable'}{loc_str}{bud_str}"
+                            )
+                        lines.append(
+                            "\n*Note: No active itinerary is linked to this chat session, so stays are not ranked by route transit distance.*"
+                            if (special_intent == "central_accommodation" and not acc_res.is_itinerary_aware)
+                            else ""
+                        )
+                        lines.append(f"\n*Your current saved hotel selection has NOT been changed. {acc_res.availability_disclaimer}*")
+                        reply_text = "\n".join(line for line in lines if line)
                     else:
-                        reply_text = acc_res.status_message or f"No accommodation inventory is available for {est.destination_name}."
+                        reply_text = acc_res.status_message or f"No matching accommodations were found in {est.destination_name}."
             elif special_intent == "increase_budget_unspecified":
                 suggested = est.recommended_budget or est.minimum_estimated_budget
                 if suggested is not None:

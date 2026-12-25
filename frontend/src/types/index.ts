@@ -386,6 +386,21 @@ export interface Accommodation {
   pricing_model?: 'per_room' | 'per_bed' | string;
   price_per_bed?: number | null;
   verified_total_capacity?: number | null;
+  locality?: string | null;
+  address?: string | null;
+  rating_original?: number | null;
+  rating_scale?: number | null;
+  rating_source?: string | null;
+  rating_status?: string | null;
+  review_count_is_floor?: boolean;
+  star_classification?: number | null;
+  official_website?: string | null;
+  price_range_min?: number | null;
+  price_range_max?: number | null;
+  pricing_status?: string | null;
+  coordinate_verification_status?: string | null;
+  last_verified_date?: string | null;
+  booking_note?: string | null;
   amenities: string[];
   image_url?: string;
   booking_url?: string;
@@ -409,6 +424,11 @@ export interface AccommodationRecommendationRequest {
   required_amenities?: string[];
   max_price_per_night?: number;
   min_rating?: number;
+  sort_by?: 'recommended' | 'price_asc' | 'price_desc' | 'rating_desc' | 'closest_center' | 'lowest_travel' | 'best_value' | string;
+  within_budget_only?: boolean;
+  private_rooms_only?: boolean;
+  dormitories_only?: boolean;
+  family_friendly?: boolean;
   trip_id?: string;
   itinerary_id?: string;
   itinerary_days?: any[];
@@ -449,6 +469,13 @@ export interface AccommodationRecommendationItem {
   is_within_total_budget?: boolean | null;
   can_accommodate_group?: boolean | null;
   verified_total_capacity?: number | null;
+  badges?: string[];
+  rating_display?: string | null;
+  normalized_rating_score?: number | null;
+  rating_confidence?: number | null;
+  has_verified_rating?: boolean;
+  is_unknown_price?: boolean;
+  estimated_price_range?: string | null;
   availability_disclaimer?: string;
 }
 

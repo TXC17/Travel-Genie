@@ -39,6 +39,30 @@ export const ItineraryPage: React.FC = () => {
   const [selectedAccommodation, setSelectedAccommodation] = useState<AccommodationRecommendationItem | null>(
     (location.state?.selectedAccommodation as AccommodationRecommendationItem) || null
   );
+  const [previewAccommodation, setPreviewAccommodation] = useState<AccommodationRecommendationItem | null>(null);
+  const [candidateAccommodations, setCandidateAccommodations] = useState<AccommodationRecommendationItem[]>([]);
+  const mapContainerRef = React.useRef<HTMLDivElement | null>(null);
+
+  const handleViewAccommodationOnMap = (item: AccommodationRecommendationItem) => {
+    setPreviewAccommodation(item);
+    mapContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const handleSelectAccommodation = async (item: AccommodationRecommendationItem | null) => {
+    const previous = selectedAccommodation;
+    setSelectedAccommodation(item);
+    const activeTripId = itineraryData?.trip_id || id;
+    if (!activeTripId) return;
+    try {
+      await tripService.updateTrip(activeTripId, {
+        selected_accommodation_id: item ? item.accommodation.id : '',
+      });
+    } catch (err: any) {
+      console.error('Failed to persist selected accommodation', err);
+      setSelectedAccommodation(previous);
+      setError('Could not save your accommodation selection. Please try again.');
+    }
+  };
   const [tripBudget, setTripBudget] = useState<number | undefined>(
     (location.state?.generatedData as GenerateItineraryResponse | undefined)?.constraints?.total_budget
   );
@@ -201,23 +225,35 @@ export const ItineraryPage: React.FC = () => {
       }
 
       if (trip.selected_accommodation && !selectedAccommodation) {
+        const acc = trip.selected_accommodation;
         const nights = calculateNights(trip.number_of_days ?? 1);
-        const capacity = trip.selected_accommodation.room_capacity || 2;
-        const rooms = Math.ceil((trip.party_size || 1) / Math.max(1, capacity));
-        const cost = nights > 0 ? trip.selected_accommodation.price_per_night * nights * rooms : 0;
+        const party = trip.party_size || 1;
+        const capacity = acc.room_capacity || 2;
+        const rooms = Math.ceil(party / Math.max(1, capacity));
+        const isPerBed = acc.pricing_model === 'per_bed' && Boolean(acc.price_per_bed);
+        const cost =
+          nights > 0
+            ? isPerBed
+              ? acc.price_per_bed * nights * party
+              : acc.price_per_night * nights * rooms
+            : 0;
         setSelectedAccommodation({
-          accommodation: trip.selected_accommodation,
+          accommodation: acc,
+          category: acc.category,
           nights,
           rooms_needed: rooms,
-          price_per_night: trip.selected_accommodation.price_per_night,
+          beds_needed: isPerBed ? party : null,
+          pricing_model: isPerBed ? 'per_bed' : 'per_room',
+          pricing_unit: isPerBed ? 'bed' : 'room',
+          price_per_night: acc.price_per_night,
           total_cost: cost,
-          stay_cost_per_traveler: cost / Math.max(1, trip.party_size || 1),
+          stay_cost_per_traveler: cost / Math.max(1, party),
           budget_fit_score: 1.0,
           is_within_budget: cost <= trip.total_budget,
           is_within_total_budget: cost <= trip.total_budget,
           match_score: 1.0,
           match_reasons: ['Persisted trip accommodation preference'],
-          provenance_badge: trip.selected_accommodation.is_verified ? 'VERIFIED' : 'ESTIMATED',
+          provenance_badge: acc.is_verified ? 'VERIFIED' : 'ESTIMATED',
         });
       }
     } catch (err: any) {
@@ -358,7 +394,7 @@ export const ItineraryPage: React.FC = () => {
         </div>
 
         {/* Right Column: Sticky Interactive Leaflet Map (5 Cols) */}
-        <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+        <div ref={mapContainerRef} className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
           <div className="liquid-glass rounded-3xl p-4 border border-slate-200 dark:border-neutral-800 shadow-sm space-y-3">
             <div className="flex items-center justify-between px-2">
               <span className="text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -373,6 +409,9 @@ export const ItineraryPage: React.FC = () => {
                 days={itineraryData.days}
                 selectedDayNumber={selectedDay || undefined}
                 accommodation={selectedAccommodation?.accommodation || null}
+                candidateAccommodations={candidateAccommodations}
+                previewAccommodation={previewAccommodation}
+                onClearPreview={() => setPreviewAccommodation(null)}
                 onSelectDay={setSelectedDay}
               />
             </div>
@@ -400,12 +439,18 @@ export const ItineraryPage: React.FC = () => {
         durationDays={durationDays ?? itineraryData.total_days}
         itinerary={itineraryData}
         selectedAccommodation={selectedAccommodation}
-        onSelectAccommodation={setSelectedAccommodation}
+        previewAccommodation={previewAccommodation}
+        onSelectAccommodation={handleSelectAccommodation}
+        onViewOnMap={handleViewAccommodationOnMap}
+        onCandidatesChange={setCandidateAccommodations}
         onAdjustBudget={(suggested) => setTripBudget(Math.round(suggested))}
       />
 
       {/* Floating AI Chat Assistant with Real-Time Smart Replanning */}
-      <ChatWidget onItineraryUpdated={handleItineraryUpdated} />
+      <ChatWidget
+        onItineraryUpdated={handleItineraryUpdated}
+        tripId={itineraryData?.trip_id || id}
+      />
     </div>
   );
 };

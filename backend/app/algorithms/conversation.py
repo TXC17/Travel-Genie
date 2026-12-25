@@ -386,8 +386,25 @@ class ConversationalEngine:
     def detect_budget_or_stay_intent(self, text: str) -> Optional[str]:
         """Classify informational budget/accommodation questions and unspecified budget updates."""
         t = (text or "").lower().strip()
-        if re.search(r"cheapest\s+(?:suitable\s+)?(?:accommodation|hotel|stay|lodging|hostel)", t):
-            return "cheapest_accommodation"
+        # Do not intercept explicit hotel-change / itinerary-replan commands as read-only queries
+        is_explicit_plan = bool(re.search(r"\b(?:plan|build|create|generate|change\s+my\s+trip|replan|update\s+my\s+trip)\b", t))
+        if not is_explicit_plan:
+            if re.search(r"\b(?:ultra[- ]?luxury|luxury\s+(?:resort|hotel|stay|palace)|5[- ]?star|five[- ]?star)\b", t) and re.search(r"\b(?:show|suggest|recommend|find|list|which|best|options?|stays?|hotels?|resorts?)\b", t):
+                return "luxury_accommodation"
+            if re.search(r"\b(?:moderate|mid[- ]?range|comfortable)\b", t) and re.search(r"\b(?:hotel|stay|lodging|resort|option|recommend|show|suggest|find)\b", t):
+                return "moderate_accommodation"
+            if re.search(r"\b(?:hostel|dorm|dormitory|backpacker)\b", t) and re.search(r"\b(?:below|under|less\s+than|max|within|cheap|budget|recommend|show|find|list)\b", t):
+                return "hostel_under_budget"
+            if re.search(r"\b(?:central(?:ly)?\s+located|nearest\s+(?:hotel|stay)|closest\s+(?:hotel|stay)|reduce\s+(?:my\s+)?daily\s+travel|near\s+(?:the\s+|my\s+)?itinerary|close\s+to\s+(?:all\s+)?attractions)\b", t):
+                return "central_accommodation"
+            if re.search(r"\b(?:highest[- ]?rated|best[- ]?rated|top[- ]?rated)\b", t) and re.search(r"\b(?:hotel|stay|lodging|hostel|accommodation|affordable|budget)\b", t):
+                return "highest_rated_affordable"
+            if re.search(r"\b(?:family|families|kids)\b", t) and re.search(r"\b(?:hotel|stay|lodging|resort|room|recommend|show|suggest|find)\b", t):
+                return "family_accommodation"
+            if re.search(r"(?:cheapest|most\s+affordable|lowest[- ]?price)\s+(?:suitable\s+)?(?:good[- ]?review(?:ed)?\s+)?(?:accommodation|hotel|stay|lodging|hostel)", t):
+                return "cheapest_accommodation"
+            if re.search(r"\b(?:affordable|budget)\s+(?:hotel|stay|lodging|accommodation)s?\b", t) and re.search(r"\b(?:review|rated|good|best|show|suggest|recommend|find|list|within|under)\b", t):
+                return "cheapest_good_reviews"
         if re.search(r"(?:what\s+is\s+the\s+|how\s+much\s+is\s+the\s+)?minimum\s+budget|how\s+much\s+(?:budget\s+)?(?:is\s+)?(?:required|needed)", t):
             return "minimum_budget_query"
         if re.search(r"(?:cost|budget|price)\s+per\s+(?:person|travell?er|head)|per\s+(?:person|travell?er)\s+(?:cost|budget)", t):

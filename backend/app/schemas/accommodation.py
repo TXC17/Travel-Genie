@@ -33,6 +33,21 @@ class AccommodationBase(BaseModel):
     pricing_model: str = Field(default="per_room", description="'per_room' or 'per_bed' (only when supported by provenance)")
     price_per_bed: Optional[float] = Field(default=None, ge=0.0, description="Per-bed nightly tariff in INR, only when pricing_model='per_bed'")
     verified_total_capacity: Optional[int] = Field(default=None, ge=1, description="Verified total property guest capacity, or None if unknown")
+    locality: Optional[str] = Field(default=None, description="Neighborhood/locality within destination")
+    address: Optional[str] = Field(default=None, description="Publicly listed street address, when verified")
+    rating_original: Optional[float] = Field(default=None, description="Original public rating value before normalization")
+    rating_scale: Optional[int] = Field(default=None, description="Original rating scale (5 or 10)")
+    rating_source: Optional[str] = Field(default=None, description="Public platform/aggregate source for rating")
+    rating_status: Optional[str] = Field(default=None, description="verified_public_aggregate or unavailable")
+    review_count_is_floor: bool = Field(default=False, description="True if review_count is a lower-bound floor (e.g. 1000+)")
+    star_classification: Optional[int] = Field(default=None, description="Documented star class (1-5), when verified")
+    official_website: Optional[str] = Field(default=None, description="Official property or tourism board URL")
+    price_range_min: Optional[float] = Field(default=None, ge=0.0, description="Lower indicative nightly tariff benchmark in INR")
+    price_range_max: Optional[float] = Field(default=None, ge=0.0, description="Upper indicative nightly tariff benchmark in INR")
+    pricing_status: Optional[str] = Field(default=None, description="estimated_benchmark, verified_tariff, or unknown")
+    coordinate_verification_status: Optional[str] = Field(default=None, description="Coordinate provenance verification level")
+    last_verified_date: Optional[str] = Field(default=None, description="ISO date when public listing was last checked")
+    booking_note: Optional[str] = Field(default=None, description="Direct booking or verification note")
     amenities: List[str] = Field(default_factory=list, description="List of amenities")
     image_url: Optional[str] = Field(None, description="Hero photo URL")
     booking_url: Optional[str] = Field(None, description="Official booking portal or inquiry URL")
@@ -76,7 +91,38 @@ class AccommodationBase(BaseModel):
             if "verified_total_capacity" not in values or values["verified_total_capacity"] is None:
                 if prov.get("verified_total_capacity") is not None:
                     values["verified_total_capacity"] = int(prov["verified_total_capacity"])
+            for field_name in (
+                "locality", "address", "rating_source", "rating_status",
+                "pricing_status", "coordinate_verification_status", "booking_note",
+            ):
+                if values.get(field_name) is None and prov.get(field_name) is not None:
+                    values[field_name] = prov.get(field_name)
+            if values.get("last_verified_date") is None:
+                values["last_verified_date"] = prov.get("last_verified_date") or prov.get("verification_date")
+            if values.get("official_website") is None:
+                values["official_website"] = prov.get("official_website") or values.get("booking_url")
+            if values.get("rating_original") is None and prov.get("rating_original") is not None:
+                values["rating_original"] = float(prov["rating_original"])
+            if values.get("rating_scale") is None and prov.get("rating_scale") is not None:
+                values["rating_scale"] = int(prov["rating_scale"])
+            if not values.get("review_count_is_floor") and prov.get("review_count_is_floor"):
+                values["review_count_is_floor"] = bool(prov["review_count_is_floor"])
+            if values.get("star_classification") is None and prov.get("star_classification") is not None:
+                values["star_classification"] = int(prov["star_classification"])
+            if values.get("price_range_min") is None and prov.get("price_range_min") is not None:
+                values["price_range_min"] = float(prov["price_range_min"])
+            if values.get("price_range_max") is None and prov.get("price_range_max") is not None:
+                values["price_range_max"] = float(prov["price_range_max"])
+            if prov.get("rating_status") == "unavailable":
+                values["rating"] = None
         return values
+
+    @model_validator(mode="after")
+    def sanitize_unavailable_rating(self) -> "AccommodationBase":
+        """Never expose a storage-sentinel float as a real rating when rating_status='unavailable'."""
+        if isinstance(self.provenance, dict) and self.provenance.get("rating_status") == "unavailable":
+            self.rating = None
+        return self
 
 
 class AccommodationResponse(AccommodationBase):
@@ -102,6 +148,14 @@ class AccommodationRecommendationRequest(BaseModel):
     def validate_monetary_fields(cls, v, info):
         return validate_budget_amount(v, min_value=0.0, allow_none=True, field_name=info.field_name)
     min_rating: Optional[float] = Field(None, ge=1.0, le=5.0, description="Minimum acceptable rating")
+    sort_by: Optional[str] = Field(
+        default="recommended",
+        description="Sort order: recommended, price_asc, price_desc, rating_desc, closest_center, lowest_travel, best_value",
+    )
+    within_budget_only: Optional[bool] = Field(default=False, description="Show only stays fitting within total trip budget")
+    private_rooms_only: Optional[bool] = Field(default=False, description="Exclude dormitories / per-bed hostels")
+    dormitories_only: Optional[bool] = Field(default=False, description="Show only hostels / per-bed dormitory properties")
+    family_friendly: Optional[bool] = Field(default=False, description="Show only properties suited for families / 3+ guests per unit")
     trip_id: Optional[str] = Field(None, description="Optional trip ID to fetch itinerary for location suitability")
     itinerary_id: Optional[str] = Field(None, description="Optional itinerary ID for location suitability")
     itinerary_days: Optional[List[Dict[str, Any]]] = Field(None, description="Optional day schedules with attractions to evaluate multi-day spatial suitability")
@@ -171,6 +225,13 @@ class AccommodationRecommendationItem(BaseModel):
     is_within_total_budget: Optional[bool] = Field(default=None, description="True if total stay cost <= total trip budget")
     can_accommodate_group: Optional[bool] = Field(default=None, description="True/False when total property capacity is verified; None when unknown")
     verified_total_capacity: Optional[int] = Field(default=None, description="Verified property guest capacity if documented")
+    badges: List[str] = Field(default_factory=list, description="Up to 3 evidence-based recommendation badges")
+    rating_display: Optional[str] = Field(default=None, description="Formatted public rating with original scale and source, or unavailable notice")
+    normalized_rating_score: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Confidence-aware normalized guest rating score")
+    rating_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Review-volume confidence factor (0 when unrated)")
+    has_verified_rating: bool = Field(default=False, description="True only when a genuine documented rating is available")
+    is_unknown_price: bool = Field(default=False, description="True when pricing_status='unknown' (never assumed zero)")
+    estimated_price_range: Optional[str] = Field(default=None, description="Indicative nightly tariff range string when min != max")
     availability_disclaimer: str = Field(default=AVAILABILITY_DISCLAIMER)
 
 

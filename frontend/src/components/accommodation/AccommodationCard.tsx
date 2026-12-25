@@ -23,7 +23,9 @@ import {
 interface AccommodationCardProps {
   item: AccommodationRecommendationItem;
   isSelected: boolean;
+  isPreviewed?: boolean;
   onSelect: (item: AccommodationRecommendationItem) => void;
+  onViewOnMap?: (item: AccommodationRecommendationItem) => void;
   totalBudget?: number;
 }
 
@@ -33,27 +35,110 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   homestay: <Home className="w-3.5 h-3.5" />,
   hostel: <Users className="w-3.5 h-3.5" />,
   guesthouse: <Tent className="w-3.5 h-3.5" />,
+  heritage_hotel: <Hotel className="w-3.5 h-3.5" />,
+  lodge: <Tent className="w-3.5 h-3.5" />,
+};
+
+const CATEGORY_VISUALS: Record<string, { bg: string; label: string; accent: string }> = {
+  'Ultra-Luxury': {
+    bg: 'from-purple-950/90 via-indigo-900/80 to-amber-900/70',
+    label: 'Luxury & Heritage',
+    accent: 'text-amber-200',
+  },
+  'Ultra-Budget': {
+    bg: 'from-emerald-900/85 via-teal-900/80 to-cyan-900/70',
+    label: 'Budget & Backpacker',
+    accent: 'text-emerald-200',
+  },
+  'Moderate / Mid-Range': {
+    bg: 'from-slate-800/90 via-blue-900/80 to-slate-900/80',
+    label: 'Comfort & Mid-Range',
+    accent: 'text-sky-200',
+  },
 };
 
 export const AccommodationCard: React.FC<AccommodationCardProps> = ({
   item,
   isSelected,
+  isPreviewed = false,
   onSelect,
+  onViewOnMap,
 }) => {
   const [showDetails, setShowDetails] = useState(false);
   const { accommodation, nights, rooms_needed, total_cost, is_within_budget, match_score } = item;
 
   const typeIcon = TYPE_ICONS[accommodation.accommodation_type.toLowerCase()] || <Hotel className="w-3.5 h-3.5" />;
+  const catName = accommodation.category || item.category || 'Moderate / Mid-Range';
+  const visual = CATEGORY_VISUALS[catName] || CATEGORY_VISUALS['Moderate / Mid-Range'];
+  const isPerBed = item.pricing_model === 'per_bed' && Boolean(accommodation.price_per_bed);
+  const unitRate = isPerBed && accommodation.price_per_bed ? accommodation.price_per_bed : accommodation.price_per_night;
+  const unitsNeeded = isPerBed ? (item.beds_needed || rooms_needed) : rooms_needed;
+  const hasRealRating =
+    item.has_verified_rating !== undefined
+      ? item.has_verified_rating
+      : accommodation.rating !== null &&
+        accommodation.rating !== undefined &&
+        accommodation.rating > 0 &&
+        (accommodation.provenance as Record<string, any> | undefined)?.rating_status !== 'unavailable';
+  const officialUrl = accommodation.official_website || accommodation.booking_url;
+  const localityText = accommodation.locality || (accommodation.provenance as Record<string, any> | undefined)?.locality;
 
   return (
     <div
       className={`liquid-card rounded-2xl border-2 transition-all p-4 sm:p-5 flex flex-col justify-between relative ${
         isSelected
           ? 'border-emerald-600 dark:border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 shadow-md ring-2 ring-emerald-500/20'
+          : isPreviewed
+          ? 'border-purple-500 dark:border-purple-400 bg-purple-50/30 dark:bg-purple-950/20 shadow-md ring-2 ring-purple-500/20'
           : 'border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/80 hover:border-emerald-300 dark:hover:border-emerald-500/60'
       }`}
     >
       <div className="space-y-3.5">
+        {/* Category Fallback Visual Banner (never relies on broken external stock photos) */}
+        <div className={`rounded-xl px-3 py-2 bg-gradient-to-r ${visual.bg} text-white flex items-center justify-between gap-2 text-[11px]`}>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="p-1 rounded-lg bg-white/15 shrink-0">{typeIcon}</span>
+            <div className="truncate">
+              <span className={`font-black uppercase tracking-wider text-[10px] ${visual.accent}`}>{visual.label}</span>
+              {localityText && (
+                <span className="text-white/85 font-medium"> &bull; {localityText}</span>
+              )}
+            </div>
+          </div>
+          {accommodation.star_classification ? (
+            <span className="px-1.5 py-0.5 rounded bg-white/15 font-bold text-[10px] shrink-0">
+              {accommodation.star_classification}★ Class
+            </span>
+          ) : (
+            <span className="font-mono font-bold text-[10px] text-white/90 shrink-0">
+              {Math.round(match_score * 100)}% Match
+            </span>
+          )}
+        </div>
+
+        {/* Earned Recommendation Badges (max 3 evidence-based badges) */}
+        {item.badges && item.badges.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {item.badges.slice(0, 3).map((b) => (
+              <span
+                key={`badge-${accommodation.id}-${b}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                  b === 'Above Budget'
+                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                    : b === 'Recommended Overall' || b === 'Lowest Estimated Price' || b === 'Best Value'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : b === 'Centrally Located' || b === 'Lowest Estimated Travel'
+                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                    : b === 'Luxury Stay' || b === 'Premium Stay'
+                    ? 'bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800'
+                    : 'bg-slate-50 dark:bg-neutral-800 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-700'
+                }`}
+              >
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
         {/* Top Header: Image / Type / Badges */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
@@ -77,19 +162,20 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
               <span>{accommodation.accommodation_type}</span>
             </span>
 
-            {/* Rating & Review Count (Requirement E: honest labelling) */}
-            {accommodation.rating !== null &&
-            accommodation.rating !== undefined &&
-            accommodation.rating > 0 &&
-            (accommodation.provenance as Record<string, any> | undefined)?.rating_status !== 'unavailable' ? (
+            {/* Rating & Review Count (honest labelling with original scale + source) */}
+            {hasRealRating ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                <span>{accommodation.rating.toFixed(1)}</span>
-                {accommodation.review_count ? (
-                  <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
-                    ({accommodation.review_count})
-                  </span>
-                ) : null}
+                <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
+                <span>
+                  {item.rating_display || (
+                    <>
+                      {accommodation.rating?.toFixed(1)}
+                      {accommodation.review_count
+                        ? ` (${accommodation.review_count.toLocaleString('en-IN')}${accommodation.review_count_is_floor ? '+' : ''})`
+                        : ''}
+                    </>
+                  )}
+                </span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-neutral-700">
@@ -177,20 +263,26 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
               {accommodation.category || item.category || 'Moderate / Mid-Range'}
             </span>
             <span className="font-extrabold text-slate-900 dark:text-white">
-              ₹{accommodation.price_per_night.toLocaleString()}/night
+              {item.is_unknown_price
+                ? 'Tariff unavailable'
+                : isPerBed
+                ? `₹${unitRate.toLocaleString('en-IN')}/bed/night`
+                : `₹${unitRate.toLocaleString('en-IN')}/room/night`}
             </span>
+            {item.estimated_price_range && !isPerBed && (
+              <span className="text-[10px] text-slate-500 dark:text-neutral-400 font-medium">
+                ({item.estimated_price_range})
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3 text-slate-600 dark:text-neutral-300 text-[11px] font-medium flex-wrap">
             <span className="flex items-center gap-1">
-              {accommodation.rating !== null &&
-              accommodation.rating !== undefined &&
-              accommodation.rating > 0 &&
-              (accommodation.provenance as Record<string, any> | undefined)?.rating_status !== 'unavailable' ? (
+              {hasRealRating && accommodation.rating ? (
                 <>
                   <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
                   <span className="font-bold text-slate-800 dark:text-neutral-200">
-                    Guest rating: {accommodation.rating.toFixed(1)}
+                    {accommodation.rating.toFixed(1)} / 5 normalized
                   </span>
                 </>
               ) : (
@@ -341,16 +433,21 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
 
             {/* Direct Links and Booking Contact */}
             <div className="pt-2 flex flex-wrap items-center gap-3 text-[11px]">
-              {accommodation.booking_url && (
+              {officialUrl && (
                 <a
-                  href={accommodation.booking_url}
+                  href={officialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:underline font-bold"
                 >
                   <ExternalLink className="w-3 h-3" />
-                  <span>Official Booking Portal</span>
+                  <span>Official Website</span>
                 </a>
+              )}
+              {accommodation.last_verified_date && (
+                <span className="text-[10px] text-slate-400 dark:text-neutral-500">
+                  Checked: {accommodation.last_verified_date}
+                </span>
               )}
               {accommodation.contact_phone && (
                 <span className="inline-flex items-center gap-1 text-slate-500 dark:text-neutral-400 font-semibold">
@@ -364,34 +461,51 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
       </div>
 
       {/* Card Action Footer */}
-      <div className="pt-4 border-t border-slate-100 dark:border-neutral-800 mt-3 flex items-center justify-between gap-3">
+      <div className="pt-4 border-t border-slate-100 dark:border-neutral-800 mt-3 flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setShowDetails(!showDetails)}
           className="text-xs font-bold text-slate-500 dark:text-neutral-400 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1 cursor-pointer transition-colors"
         >
-          <span>{showDetails ? 'Hide Details' : 'View Reasons & Sources'}</span>
+          <span>{showDetails ? 'Hide Details' : 'Reasons & Sources'}</span>
           {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
 
-        <button
-          type="button"
-          onClick={() => onSelect(item)}
-          className={`liquid-btn px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
-            isSelected
-              ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black shadow-md'
-              : 'bg-slate-100 dark:bg-neutral-800 hover:bg-emerald-50 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-200 border border-slate-200 dark:border-neutral-700'
-          }`}
-        >
-          {isSelected ? (
-            <>
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Selected</span>
-            </>
-          ) : (
-            <span>Select Lodging</span>
+        <div className="flex items-center gap-2">
+          {onViewOnMap && (
+            <button
+              type="button"
+              onClick={() => onViewOnMap(item)}
+              className={`liquid-btn px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition-all cursor-pointer border ${
+                isPreviewed
+                  ? 'bg-purple-600 text-white border-purple-600'
+                  : 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+              }`}
+              title="Preview this property on the route map without changing your saved hotel"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{isPreviewed ? 'On Map' : 'View on Map'}</span>
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            onClick={() => onSelect(item)}
+            className={`liquid-btn px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+              isSelected
+                ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black shadow-md'
+                : 'bg-slate-100 dark:bg-neutral-800 hover:bg-emerald-50 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-200 border border-slate-200 dark:border-neutral-700'
+            }`}
+          >
+            {isSelected ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Selected</span>
+              </>
+            ) : (
+              <span>Select Lodging</span>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

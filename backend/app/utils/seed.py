@@ -187,7 +187,10 @@ def seed_database(db: Session) -> Dict[str, Any]:
                         longitude=acc["longitude"],
                         price_per_night=acc["price_per_night"],
                         currency=acc.get("currency", "INR"),
-                        rating=acc.get("rating", 4.0),
+                        # SQLite revision 0002_add_accommodations enforces NOT NULL on accommodations.rating.
+                        # Unrated records (rating=None, provenance.rating_status='unavailable') store 4.0 only
+                        # as a non-authoritative storage sentinel; API/ranking layers sanitize them to None.
+                        rating=float(acc["rating"]) if acc.get("rating") is not None else 4.0,
                         room_capacity=acc.get("room_capacity", 2),
                         amenities=acc.get("amenities", []),
                         image_url=acc.get("image_url"),

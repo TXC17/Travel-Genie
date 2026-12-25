@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { OptimizedDaySchedule, Accommodation } from '../../types';
+import { OptimizedDaySchedule, Accommodation, AccommodationRecommendationItem } from '../../types';
 import { Clock, DollarSign, Users, Hotel, Layers } from 'lucide-react';
 
 interface MapComponentProps {
@@ -11,6 +11,9 @@ interface MapComponentProps {
   center?: [number, number];
   zoom?: number;
   accommodation?: Accommodation | null;
+  candidateAccommodations?: AccommodationRecommendationItem[];
+  previewAccommodation?: AccommodationRecommendationItem | null;
+  onClearPreview?: () => void;
   onSelectDay?: (dayNumber: number | null) => void;
 }
 
@@ -71,6 +74,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   center = [15.335, 76.46],
   zoom = 13,
   accommodation = null,
+  candidateAccommodations = [],
+  previewAccommodation = null,
+  onClearPreview,
   onSelectDay,
 }) => {
   // Internal selection state synchronized with prop if provided
@@ -79,6 +85,22 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   );
   const [focusPoint, setFocusPoint] = useState<[number, number] | null>(null);
   const hotelMarkerRef = useRef<L.Marker | null>(null);
+  const previewMarkerRef = useRef<L.Marker | null>(null);
+
+  useEffect(() => {
+    if (previewAccommodation?.accommodation.latitude && previewAccommodation?.accommodation.longitude) {
+      setFocusPoint([
+        previewAccommodation.accommodation.latitude,
+        previewAccommodation.accommodation.longitude,
+      ]);
+      const timer = setTimeout(() => {
+        if (previewMarkerRef.current) {
+          previewMarkerRef.current.openPopup();
+        }
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+  }, [previewAccommodation]);
 
   useEffect(() => {
     if (propSelectedDayNumber !== undefined) {
@@ -101,6 +123,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   const handleShowAll = () => {
     setInternalSelectedDay(null);
     setFocusPoint(null);
+    if (onClearPreview) {
+      onClearPreview();
+    }
     if (onSelectDay) {
       onSelectDay(null);
     }
@@ -179,6 +204,36 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     });
   };
 
+  const createCandidateMarker = (isPreview: boolean) => {
+    const bg = isPreview ? '#7c3aed' : '#475569';
+    const size = isPreview ? 36 : 26;
+    const half = size / 2;
+    return L.divIcon({
+      className: isPreview ? 'custom-preview-hotel-pin' : 'custom-candidate-hotel-pin',
+      html: `
+        <div style="
+          background-color: ${bg};
+          width: ${size}px;
+          height: ${size}px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          font-weight: 700;
+          font-size: ${isPreview ? 16 : 12}px;
+          border: ${isPreview ? 3 : 2}px solid white;
+          box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+          transform: translate(-50%, -50%);
+        ">
+          🛏
+        </div>
+      `,
+      iconSize: [size, size],
+      iconAnchor: [half, half],
+    });
+  };
+
   const daysToRender = activeDay
     ? days.filter((d) => d.day_number === activeDay)
     : days;
@@ -238,12 +293,19 @@ export const MapComponent: React.FC<MapComponentProps> = ({
                 <div className="space-y-1 text-xs text-slate-600 border-t border-slate-100 pt-2">
                   <div className="flex items-center gap-1.5">
                     <DollarSign className="w-3.5 h-3.5 text-slate-400" />
-                    <span>₹{accommodation.price_per_night} / night</span>
+                    <span>
+                      {accommodation.pricing_model === 'per_bed' && accommodation.price_per_bed
+                        ? `₹${accommodation.price_per_bed.toLocaleString('en-IN')} / bed / night`
+                        : `₹${accommodation.price_per_night.toLocaleString('en-IN')} / room / night`}
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-amber-500 font-bold">★</span>
                     <span>
-                      {accommodation.rating !== null && accommodation.rating !== undefined && accommodation.rating > 0
+                      {accommodation.rating !== null &&
+                      accommodation.rating !== undefined &&
+                      accommodation.rating > 0 &&
+                      (accommodation.provenance as Record<string, any> | undefined)?.rating_status !== 'unavailable'
                         ? `${accommodation.rating.toFixed(1)} / 5.0`
                         : 'Guest ratings unavailable'}
                     </span>
@@ -253,6 +315,86 @@ export const MapComponent: React.FC<MapComponentProps> = ({
             </Popup>
           </Marker>
         )}
+
+        {/* Filtered Candidate Accommodation Markers (current destination only, toggled by user) */}
+        {candidateAccommodations
+          .filter(
+            (cand) =>
+              cand.accommodation.id !== accommodation?.id &&
+              cand.accommodation.id !== previewAccommodation?.accommodation.id &&
+              cand.accommodation.latitude &&
+              cand.accommodation.longitude
+          )
+          .map((cand) => (
+            <Marker
+              key={`cand-hotel-${cand.accommodation.id}`}
+              position={[cand.accommodation.latitude, cand.accommodation.longitude]}
+              icon={createCandidateMarker(false)}
+            >
+              <Popup className="custom-leaflet-popup">
+                <div className="p-1 min-w-[200px]">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                    Candidate Stay &bull; {cand.category || cand.accommodation.category}
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mb-1">
+                    {cand.accommodation.name}
+                  </h4>
+                  <div className="space-y-1 text-xs text-slate-600 border-t border-slate-100 pt-1.5">
+                    <div>
+                      <strong>₹{cand.total_cost.toLocaleString('en-IN')}</strong> total stay (
+                      {cand.pricing_model === 'per_bed' && cand.accommodation.price_per_bed
+                        ? `₹${cand.accommodation.price_per_bed.toLocaleString('en-IN')}/bed`
+                        : `₹${cand.price_per_night.toLocaleString('en-IN')}/room`}
+                      )
+                    </div>
+                    <div>{cand.rating_display || 'Guest ratings unavailable'}</div>
+                    {cand.estimated_distance_to_activity_center_km !== undefined &&
+                      cand.estimated_distance_to_activity_center_km !== null && (
+                        <div>~{cand.estimated_distance_to_activity_center_km} km from activity center</div>
+                      )}
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+
+        {/* Read-Only Preview Marker (does not mutate persisted hotel selection) */}
+        {previewAccommodation &&
+          previewAccommodation.accommodation.id !== accommodation?.id &&
+          previewAccommodation.accommodation.latitude &&
+          previewAccommodation.accommodation.longitude && (
+            <Marker
+              ref={previewMarkerRef}
+              position={[
+                previewAccommodation.accommodation.latitude,
+                previewAccommodation.accommodation.longitude,
+              ]}
+              icon={createCandidateMarker(true)}
+            >
+              <Popup className="custom-leaflet-popup">
+                <div className="p-1 min-w-[210px]">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-purple-700 mb-0.5">
+                    Map Preview (Not Selected)
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mb-1">
+                    {previewAccommodation.accommodation.name}
+                  </h4>
+                  <div className="space-y-1 text-xs text-slate-600 border-t border-slate-100 pt-1.5">
+                    <div>
+                      <strong>₹{previewAccommodation.total_cost.toLocaleString('en-IN')}</strong> total stay
+                    </div>
+                    <div>{previewAccommodation.rating_display || 'Guest ratings unavailable'}</div>
+                    {previewAccommodation.estimated_distance_to_activity_center_km !== undefined &&
+                      previewAccommodation.estimated_distance_to_activity_center_km !== null && (
+                        <div>
+                          ~{previewAccommodation.estimated_distance_to_activity_center_km} km from activity center
+                        </div>
+                      )}
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
+          )}
 
         {daysToRender.map((day) => {
           const color = DAY_COLORS[(day.day_number - 1) % DAY_COLORS.length];
@@ -403,6 +545,18 @@ export const MapComponent: React.FC<MapComponentProps> = ({
             </button>
           );
         })}
+
+        {/* Return to Overview when previewing a candidate stay */}
+        {(previewAccommodation || focusPoint) && (
+          <button
+            type="button"
+            onClick={handleShowAll}
+            aria-label="Return map to full itinerary overview"
+            className="liquid-btn px-2.5 py-1 rounded-xl font-bold transition-all text-xs bg-purple-600 text-white hover:bg-purple-700 cursor-pointer shadow-xs"
+          >
+            Return to Overview
+          </button>
+        )}
 
         {/* Clickable Hotel Base */}
         {accommodation && (

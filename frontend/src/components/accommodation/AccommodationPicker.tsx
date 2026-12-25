@@ -31,7 +31,10 @@ interface AccommodationPickerProps {
   intercityTransportCost?: number;
   itinerary?: any;
   selectedAccommodation?: AccommodationRecommendationItem | null;
+  previewAccommodation?: AccommodationRecommendationItem | null;
   onSelectAccommodation: (item: AccommodationRecommendationItem | null) => void;
+  onViewOnMap?: (item: AccommodationRecommendationItem) => void;
+  onCandidatesChange?: (items: AccommodationRecommendationItem[]) => void;
   onAdjustBudget?: (suggestedBudget: number) => void;
 }
 
@@ -44,7 +47,10 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
   intercityTransportCost,
   itinerary,
   selectedAccommodation,
+  previewAccommodation,
   onSelectAccommodation,
+  onViewOnMap,
+  onCandidatesChange,
   onAdjustBudget,
 }) => {
   const [data, setData] = useState<AccommodationRecommendationResponse | null>(null);
@@ -52,8 +58,36 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('All');
+  const [sortBy, setSortBy] = useState<string>('recommended');
+  const [withinBudgetOnly, setWithinBudgetOnly] = useState<boolean>(false);
+  const [minRating4, setMinRating4] = useState<boolean>(false);
+  const [privateRoomsOnly, setPrivateRoomsOnly] = useState<boolean>(false);
+  const [dormitoriesOnly, setDormitoriesOnly] = useState<boolean>(false);
+  const [familyFriendly, setFamilyFriendly] = useState<boolean>(false);
+  const [showCandidatesOnMap, setShowCandidatesOnMap] = useState<boolean>(false);
   const [planOptionalNightForDayTrip, setPlanOptionalNightForDayTrip] = useState<boolean>(false);
   const [retryToken, setRetryToken] = useState<number>(0);
+
+  // Sync filtered candidate markers to parent map ONLY when toggled ON
+  useEffect(() => {
+    if (!onCandidatesChange) return;
+    if (showCandidatesOnMap && data?.recommendations) {
+      onCandidatesChange(data.recommendations);
+    } else {
+      onCandidatesChange([]);
+    }
+  }, [showCandidatesOnMap, data, onCandidatesChange]);
+
+  const clearAllFilters = () => {
+    setSelectedCategory('all');
+    setSelectedType('All');
+    setSortBy('recommended');
+    setWithinBudgetOnly(false);
+    setMinRating4(false);
+    setPrivateRoomsOnly(false);
+    setDormitoriesOnly(false);
+    setFamilyFriendly(false);
+  };
 
   // Reset optional day-trip stay toggle when duration changes
   useEffect(() => {
@@ -99,6 +133,12 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
       intercity_transport_cost: intercityTransportCost,
       category: selectedCategory !== 'all' ? selectedCategory : undefined,
       preferred_type: selectedType !== 'All' ? selectedType.toLowerCase() : undefined,
+      sort_by: sortBy,
+      min_rating: minRating4 ? 4.0 : undefined,
+      within_budget_only: withinBudgetOnly && totalBudget !== undefined ? true : undefined,
+      private_rooms_only: privateRoomsOnly || undefined,
+      dormitories_only: dormitoriesOnly || undefined,
+      family_friendly: familyFriendly || undefined,
       trip_id: itinerary?.trip_id,
       itinerary_days: itinerary?.days,
     }).then((res) => {
@@ -127,6 +167,12 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
     checkOutDate,
     selectedCategory,
     selectedType,
+    sortBy,
+    withinBudgetOnly,
+    minRating4,
+    privateRoomsOnly,
+    dormitoriesOnly,
+    familyFriendly,
     intercityTransportCost,
     shouldFetchOvernight,
     itinerary,
@@ -178,7 +224,11 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
                 <span>Selected: {selectedAccommodation.accommodation.name}</span>
               </div>
               <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 font-mono">
-                ₹{selectedAccommodation.total_cost.toLocaleString()} total ({selectedAccommodation.rooms_needed} room{selectedAccommodation.rooms_needed > 1 ? 's' : ''})
+                ₹{selectedAccommodation.total_cost.toLocaleString('en-IN')} total (
+                {selectedAccommodation.pricing_model === 'per_bed'
+                  ? `${selectedAccommodation.beds_needed || selectedAccommodation.rooms_needed} bed${(selectedAccommodation.beds_needed || selectedAccommodation.rooms_needed) > 1 ? 's' : ''}`
+                  : `${selectedAccommodation.rooms_needed} room${selectedAccommodation.rooms_needed > 1 ? 's' : ''}`}
+                )
               </div>
             </div>
             <button
@@ -282,6 +332,113 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
             </div>
           </div>
 
+          {/* Sort, Real-Data Filter Chips & Map Overlay Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-neutral-800 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-neutral-400 uppercase tracking-wider mr-0.5 flex items-center gap-1">
+                <Filter className="w-3 h-3" /> Filters:
+              </span>
+              {totalBudget !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => setWithinBudgetOnly((v) => !v)}
+                  className={`liquid-btn px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all ${
+                    withinBudgetOnly
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-slate-50 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800'
+                  }`}
+                >
+                  Within Budget
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMinRating4((v) => !v)}
+                className={`liquid-btn px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all ${
+                  minRating4
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-slate-50 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800'
+                }`}
+              >
+                Rating 4+
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPrivateRoomsOnly((v) => !v);
+                  if (!privateRoomsOnly) setDormitoriesOnly(false);
+                }}
+                className={`liquid-btn px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all ${
+                  privateRoomsOnly
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-slate-50 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800'
+                }`}
+              >
+                Private Rooms
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDormitoriesOnly((v) => !v);
+                  if (!dormitoriesOnly) setPrivateRoomsOnly(false);
+                }}
+                className={`liquid-btn px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all ${
+                  dormitoriesOnly
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-slate-50 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800'
+                }`}
+              >
+                Dormitories
+              </button>
+              <button
+                type="button"
+                onClick={() => setFamilyFriendly((v) => !v)}
+                className={`liquid-btn px-2.5 py-1 rounded-xl font-bold border cursor-pointer transition-all ${
+                  familyFriendly
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-slate-50 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800'
+                }`}
+              >
+                Family Friendly
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {onCandidatesChange && (
+                <button
+                  type="button"
+                  onClick={() => setShowCandidatesOnMap((v) => !v)}
+                  className={`liquid-btn px-2.5 py-1 rounded-xl font-bold border flex items-center gap-1 cursor-pointer transition-all ${
+                    showCandidatesOnMap
+                      ? 'bg-purple-600 text-white border-purple-600'
+                      : 'bg-slate-50 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 border-slate-200 dark:border-neutral-800'
+                  }`}
+                >
+                  <MapPin className="w-3 h-3" />
+                  <span>{showCandidatesOnMap ? 'Hide Map Pins' : 'Show Candidates on Map'}</span>
+                </button>
+              )}
+
+              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-neutral-400">
+                <span>Sort:</span>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort accommodation recommendations"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-slate-800 dark:text-neutral-200 font-bold text-xs cursor-pointer"
+                >
+                  <option value="recommended">Recommended</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                  <option value="rating_desc">Rating: High to Low</option>
+                  <option value="closest_center">Closest to Center</option>
+                  <option value="lowest_travel">Lowest Travel</option>
+                  <option value="best_value">Best Value</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
           {/* Dataset Depth / Regional Availability Disclosure */}
           {data?.category_data_status && (
             <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 rounded-2xl flex items-start gap-2 text-xs text-blue-900 dark:text-blue-300">
@@ -304,7 +461,7 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
                 Total Budget
               </span>
               <div className="text-sm font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                {totalBudget !== undefined ? `₹${totalBudget.toLocaleString()}` : 'Not Specified'}
+                {totalBudget !== undefined ? `₹${totalBudget.toLocaleString('en-IN')}` : 'Not Specified'}
               </div>
             </div>
             <div>
@@ -313,16 +470,20 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
               </span>
               <div className="text-sm font-black text-emerald-700 dark:text-emerald-400 font-mono mt-0.5">
                 {data.budget_context.allocated_accommodation_budget !== null && data.budget_context.allocated_accommodation_budget !== undefined
-                  ? `₹${data.budget_context.allocated_accommodation_budget.toLocaleString()}`
+                  ? `₹${data.budget_context.allocated_accommodation_budget.toLocaleString('en-IN')}`
                   : 'Flexible'}
               </div>
             </div>
             <div>
               <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase">
-                Required Rooms
+                {data.recommendations[0]?.pricing_model === 'per_bed'
+                  ? 'Beds / Std. Rooms'
+                  : 'Required Rooms'}
               </span>
               <div className="text-sm font-black text-slate-800 dark:text-neutral-200 mt-0.5">
-                {data.budget_context.rooms_needed} Room(s) ({partySize} guest{partySize && partySize > 1 ? 's' : ''})
+                {data.recommendations[0]?.pricing_model === 'per_bed'
+                  ? `${partySize} Bed(s) (per-bed) · ${data.budget_context.standard_double_rooms_estimate ?? data.budget_context.rooms_needed} std. rm`
+                  : `${data.budget_context.rooms_needed} Room(s) (${partySize} guest${partySize && partySize > 1 ? 's' : ''})`}
               </div>
             </div>
             <div>
@@ -339,7 +500,7 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
           <div className="pt-2 border-t border-slate-200/60 dark:border-neutral-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-neutral-400">
             <div>
               <span className="font-semibold text-slate-700 dark:text-neutral-300">Accounted in remaining balance: </span>
-              <span>Lodging{data.budget_context.intercity_transport_cost ? ` + Intercity Transit (₹${Math.round(data.budget_context.intercity_transport_cost).toLocaleString()})` : ''}</span>
+              <span>Lodging{data.budget_context.intercity_transport_cost ? ` + Intercity Transit (₹${Math.round(data.budget_context.intercity_transport_cost).toLocaleString('en-IN')})` : ''}</span>
             </div>
             <div className="text-amber-700 dark:text-amber-400 font-medium">
               ⚠️ Local transit, admissions & meals are excluded from this preliminary estimate.
@@ -419,7 +580,9 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
                   key={item.accommodation.id}
                   item={item}
                   isSelected={selectedAccommodation?.accommodation.id === item.accommodation.id}
+                  isPreviewed={previewAccommodation?.accommodation.id === item.accommodation.id}
                   onSelect={handleSelect}
+                  onViewOnMap={onViewOnMap}
                   totalBudget={totalBudget}
                 />
               ))}
@@ -435,7 +598,9 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
                       key={item.accommodation.id}
                       item={item}
                       isSelected={selectedAccommodation?.accommodation.id === item.accommodation.id}
+                      isPreviewed={previewAccommodation?.accommodation.id === item.accommodation.id}
                       onSelect={handleSelect}
+                      onViewOnMap={onViewOnMap}
                       totalBudget={totalBudget}
                     />
                   ))}
@@ -465,13 +630,10 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
           {data.result_status !== 'NO_INVENTORY' && (
             <button
               type="button"
-              onClick={() => {
-                setSelectedCategory('all');
-                setSelectedType('All');
-              }}
+              onClick={clearAllFilters}
               className="liquid-btn px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer"
             >
-              View Other Categories (All Stays)
+              Clear Filters &amp; View All Stays
             </button>
           )}
         </div>

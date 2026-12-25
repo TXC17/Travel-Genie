@@ -46,7 +46,10 @@ export const tripService = {
     return res.data;
   },
 
-  async updateTrip(id: string, payload: { title?: string }): Promise<TripDetail> {
+  async updateTrip(
+    id: string,
+    payload: { title?: string; selected_accommodation_id?: string | null }
+  ): Promise<TripDetail> {
     const res = await apiClient.put<TripDetail>(`/trips/${id}/preferences`, payload);
     return res.data;
   },

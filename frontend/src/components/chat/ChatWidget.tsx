@@ -16,11 +16,13 @@ import {
 interface ChatWidgetProps {
   onItineraryUpdated?: (itinerary: MultiDayTripOptimizationResponse) => void;
   isOpenDefault?: boolean;
+  tripId?: string;
 }
 
 export const ChatWidget: React.FC<ChatWidgetProps> = ({
   onItineraryUpdated,
   isOpenDefault = false,
+  tripId,
 }) => {
   const { isAuthenticated } = useAuth();
   const [isOpen, setIsOpen] = useState(isOpenDefault);
@@ -56,7 +58,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
 
   const initSession = async () => {
     try {
-      const session = await chatService.createSession('AI Travel Assistant');
+      const session = await chatService.createSession('AI Travel Assistant', tripId);
       setSessionId(session.id);
       setMessages([
         {
