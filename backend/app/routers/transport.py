@@ -33,6 +33,7 @@ def get_intercity_recommendations_get(
     party_size: int = Query(1, ge=1, le=50, description="Number of travelers (1 to 50)"),
     budget: Optional[float] = Query(None, ge=0.0, description="Optional total intercity transit budget in INR"),
     user_preferred_mode: Optional[str] = Query(None, description="Optional preferred travel mode (car, bike, bus, train, flight, boat)"),
+    trip_type: str = Query("one_way", description="Journey direction: one_way or round_trip"),
 ):
     request = IntercityRecommendationRequest(
         origin=origin,
@@ -40,6 +41,7 @@ def get_intercity_recommendations_get(
         party_size=party_size,
         budget=budget,
         user_preferred_mode=user_preferred_mode,
+        trip_type=trip_type,
     )
     return service.get_recommendations(request)
 

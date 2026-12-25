@@ -136,12 +136,19 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
 
           {/* Pricing Highlight */}
           <div className="text-left sm:text-right shrink-0">
-            <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-              ₹{total_cost.toLocaleString()}
+            <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono">
+              ₹{total_cost.toLocaleString('en-IN')}
             </div>
             <div className="text-[11px] font-semibold text-slate-500 dark:text-neutral-400">
-              ₹{accommodation.price_per_night.toLocaleString()} / night &bull; {rooms_needed} room{rooms_needed > 1 ? 's' : ''}
+              {item.pricing_model === 'per_bed' && accommodation.price_per_bed
+                ? `₹${accommodation.price_per_bed.toLocaleString('en-IN')}/bed/night • ${item.beds_needed || rooms_needed} bed${(item.beds_needed || rooms_needed) > 1 ? 's' : ''}`
+                : `₹${accommodation.price_per_night.toLocaleString('en-IN')}/room/night • ${rooms_needed} room${rooms_needed > 1 ? 's' : ''}`}
             </div>
+            {item.stay_cost_per_traveler !== undefined && item.stay_cost_per_traveler !== null && (
+              <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                ₹{Math.round(item.stay_cost_per_traveler).toLocaleString('en-IN')} / traveller
+              </div>
+            )}
           </div>
         </div>
 
@@ -221,7 +228,9 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
               <Users className="w-3 h-3" /> Capacity
             </span>
             <span className="font-extrabold text-slate-800 dark:text-neutral-200 mt-0.5">
-              {rooms_needed} Room{rooms_needed > 1 ? 's' : ''} ({accommodation.room_capacity}/rm)
+              {item.pricing_model === 'per_bed'
+                ? `${item.beds_needed || rooms_needed} Bed${(item.beds_needed || rooms_needed) > 1 ? 's' : ''} (per-bed)`
+                : `${rooms_needed} Room${rooms_needed > 1 ? 's' : ''} (${accommodation.room_capacity}/rm)`}
             </span>
           </div>
 
@@ -231,18 +240,24 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
             </span>
             <span
               className={`font-extrabold mt-0.5 ${
-                is_within_budget
+                item.is_within_total_budget === false
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : is_within_budget
                   ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-amber-700 dark:text-amber-400'
               }`}
             >
-              {is_within_budget ? 'Within Budget' : 'Exceeds Target'}
+              {item.is_within_total_budget === false
+                ? 'Over Total Budget'
+                : is_within_budget
+                ? 'Within Target'
+                : 'Above Lodging %'}
             </span>
           </div>
 
           <div className="p-2 rounded-xl bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-800 flex flex-col">
             <span className="text-[10px] font-bold text-slate-400 dark:text-neutral-500 uppercase flex items-center gap-1">
-              💰 Remaining
+              {item.budget_shortfall && item.budget_shortfall > 0 ? 'Shortfall' : 'Remaining'}
             </span>
             <span
               className={`font-extrabold mt-0.5 font-mono ${
@@ -253,14 +268,27 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
                   : 'text-slate-800 dark:text-neutral-200'
               }`}
             >
-              {item.remaining_budget !== undefined
+              {item.budget_shortfall && item.budget_shortfall > 0
+                ? `+₹${Math.round(item.budget_shortfall).toLocaleString('en-IN')} needed`
+                : item.remaining_budget !== undefined
                 ? item.remaining_budget >= 0
-                  ? `₹${Math.round(item.remaining_budget).toLocaleString()} left`
-                  : `-₹${Math.round(Math.abs(item.remaining_budget)).toLocaleString()} over`
+                  ? `₹${Math.round(item.remaining_budget).toLocaleString('en-IN')} left`
+                  : `-₹${Math.round(Math.abs(item.remaining_budget)).toLocaleString('en-IN')} over`
                 : 'N/A'}
             </span>
           </div>
         </div>
+
+        {/* Capacity Warning & Honest Availability Disclaimer */}
+        {item.can_accommodate_group === false && item.verified_total_capacity && (
+          <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-[10px] font-semibold text-rose-700 dark:text-rose-300 flex items-start gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <span>Verified property total capacity ({item.verified_total_capacity}) is lower than your group size.</span>
+          </div>
+        )}
+        <p className="text-[10px] text-slate-500 dark:text-neutral-400 italic">
+          {item.availability_disclaimer || 'Estimated room requirement. Actual room availability and group booking eligibility must be confirmed with the property.'}
+        </p>
 
         {/* Amenities Chips */}
         {accommodation.amenities && accommodation.amenities.length > 0 && (

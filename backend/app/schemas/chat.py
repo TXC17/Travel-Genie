@@ -3,9 +3,10 @@ Conversational AI, Constraint Extraction, and Smart Replanning Pydantic Schemas.
 """
 
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import List, Optional, Dict, Any, Union
 from app.schemas.optimization import MultiDayTripOptimizationResponse
+from app.core.money import MAX_SAFE_BUDGET_INR, validate_budget_amount
 
 
 class ExtractedTripConstraintsSchema(BaseModel):
@@ -17,8 +18,13 @@ class ExtractedTripConstraintsSchema(BaseModel):
         default=None, ge=1, le=14, description="Target number of sightseeing days"
     )
     total_budget: Optional[float] = Field(
-        default=None, ge=0.0, description="Total budget in INR"
+        default=None, ge=0.0, le=MAX_SAFE_BUDGET_INR, description="Total group budget in INR"
     )
+
+    @field_validator("total_budget", mode="before")
+    @classmethod
+    def validate_total_budget(cls, v):
+        return validate_budget_amount(v, min_value=0.0, allow_none=True, field_name="total_budget")
     party_size: Optional[int] = Field(
         default=None, ge=1, le=50, description="Number of travelers"
     )

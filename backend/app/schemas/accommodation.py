@@ -8,6 +8,12 @@ and explicit multi-category budget accounting.
 from datetime import date
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from app.core.money import MAX_SAFE_BUDGET_INR, validate_budget_amount
+
+AVAILABILITY_DISCLAIMER = (
+    "Estimated room requirement. Actual room availability and group booking "
+    "eligibility must be confirmed with the property."
+)
 
 
 class AccommodationBase(BaseModel):
@@ -23,7 +29,10 @@ class AccommodationBase(BaseModel):
     currency: str = Field(default="INR", description="Currency code")
     rating: Optional[float] = Field(default=None, ge=1.0, le=5.0, description="Guest rating (1.0 to 5.0) or None if unavailable")
     review_count: Optional[int] = Field(default=None, ge=0, description="Documented guest review count, if available")
-    room_capacity: int = Field(default=2, ge=1, le=10, description="Standard room guest capacity")
+    room_capacity: int = Field(default=2, ge=1, le=50, description="Standard room or unit guest capacity")
+    pricing_model: str = Field(default="per_room", description="'per_room' or 'per_bed' (only when supported by provenance)")
+    price_per_bed: Optional[float] = Field(default=None, ge=0.0, description="Per-bed nightly tariff in INR, only when pricing_model='per_bed'")
+    verified_total_capacity: Optional[int] = Field(default=None, ge=1, description="Verified total property guest capacity, or None if unknown")
     amenities: List[str] = Field(default_factory=list, description="List of amenities")
     image_url: Optional[str] = Field(None, description="Hero photo URL")
     booking_url: Optional[str] = Field(None, description="Official booking portal or inquiry URL")
@@ -58,6 +67,15 @@ class AccommodationBase(BaseModel):
                 prov = values.get("provenance") or {}
                 if "review_count" in prov:
                     values["review_count"] = prov["review_count"]
+            prov = values.get("provenance") or {}
+            if "pricing_model" not in values or not values["pricing_model"]:
+                values["pricing_model"] = prov.get("pricing_model") or "per_room"
+            if "price_per_bed" not in values or values["price_per_bed"] is None:
+                if prov.get("price_per_bed") is not None:
+                    values["price_per_bed"] = float(prov["price_per_bed"])
+            if "verified_total_capacity" not in values or values["verified_total_capacity"] is None:
+                if prov.get("verified_total_capacity") is not None:
+                    values["verified_total_capacity"] = int(prov["verified_total_capacity"])
         return values
 
 
@@ -70,14 +88,19 @@ class AccommodationRecommendationRequest(BaseModel):
     check_in_date: str = Field(..., description="Check-in date (YYYY-MM-DD)")
     check_out_date: str = Field(..., description="Check-out date (YYYY-MM-DD)")
     party_size: int = Field(default=1, ge=1, le=50, description="Number of travelers")
-    total_budget: Optional[float] = Field(None, ge=0.0, description="Total overall trip budget in INR")
-    accommodation_budget: Optional[float] = Field(None, ge=0.0, description="Specific budget allocated to accommodation in INR")
-    intercity_transport_cost: Optional[float] = Field(None, ge=0.0, description="Optional intercity transit cost already accounted for in INR")
+    total_budget: Optional[float] = Field(None, ge=0.0, le=MAX_SAFE_BUDGET_INR, description="Total overall group trip budget in INR")
+    accommodation_budget: Optional[float] = Field(None, ge=0.0, le=MAX_SAFE_BUDGET_INR, description="Specific budget allocated to accommodation in INR")
+    intercity_transport_cost: Optional[float] = Field(None, ge=0.0, le=MAX_SAFE_BUDGET_INR, description="Optional intercity transit cost already accounted for in INR")
     budget_tier: Optional[str] = Field(None, description="Preferred tier: Budget, Standard, Luxury")
     category: Optional[str] = Field(None, description="Preferred category: 'all', 'ultra_luxury', 'ultra_budget', 'moderate'")
     preferred_type: Optional[str] = Field(None, description="Preferred type: hotel, resort, homestay, hostel, guesthouse")
     required_amenities: Optional[List[str]] = Field(None, description="List of must-have amenities")
-    max_price_per_night: Optional[float] = Field(None, ge=0.0, description="Max nightly rate in INR")
+    max_price_per_night: Optional[float] = Field(None, ge=0.0, le=MAX_SAFE_BUDGET_INR, description="Max nightly rate in INR")
+
+    @field_validator("total_budget", "accommodation_budget", "intercity_transport_cost", "max_price_per_night", mode="before")
+    @classmethod
+    def validate_monetary_fields(cls, v, info):
+        return validate_budget_amount(v, min_value=0.0, allow_none=True, field_name=info.field_name)
     min_rating: Optional[float] = Field(None, ge=1.0, le=5.0, description="Minimum acceptable rating")
     trip_id: Optional[str] = Field(None, description="Optional trip ID to fetch itinerary for location suitability")
     itinerary_id: Optional[str] = Field(None, description="Optional itinerary ID for location suitability")
@@ -140,6 +163,15 @@ class AccommodationRecommendationItem(BaseModel):
     distance_reduction_vs_max_km: Optional[float] = Field(None, description="Estimated distance saved compared to least central accommodation")
     provenance_distance_method: Optional[str] = Field(default="haversine_with_road_winding_factor", description="Distance computation method")
     road_winding_factor: Optional[float] = Field(default=1.30, description="Empirical road network winding factor")
+    pricing_model: str = Field(default="per_room", description="'per_room' or 'per_bed'")
+    pricing_unit: str = Field(default="room", description="'room' or 'bed'")
+    beds_needed: Optional[int] = Field(default=None, description="Number of beds required when pricing_model='per_bed'")
+    stay_cost_per_traveler: Optional[float] = Field(default=None, description="Estimated total stay cost divided by party size")
+    budget_shortfall: Optional[float] = Field(default=None, description="Additional budget required vs total trip budget (0 if affordable)")
+    is_within_total_budget: Optional[bool] = Field(default=None, description="True if total stay cost <= total trip budget")
+    can_accommodate_group: Optional[bool] = Field(default=None, description="True/False when total property capacity is verified; None when unknown")
+    verified_total_capacity: Optional[int] = Field(default=None, description="Verified property guest capacity if documented")
+    availability_disclaimer: str = Field(default=AVAILABILITY_DISCLAIMER)
 
 
 class AccommodationBudgetContext(BaseModel):
@@ -174,3 +206,12 @@ class AccommodationRecommendationResponse(BaseModel):
     activity_center_coordinates: Optional[Dict[str, float]] = Field(None, description="Centroid coordinates of planned itinerary activities (latitude, longitude)")
     category_filter: str = Field(default="all", description="Current category filter applied")
     category_data_status: Optional[str] = Field(None, description="Explanation of dataset depth or missing properties for category")
+    result_status: str = Field(default="SUFFICIENT_BUDGET", description="SUFFICIENT_BUDGET, INSUFFICIENT_BUDGET, NO_CATEGORY_MATCH, NO_INVENTORY, or CAPACITY_LIMITED")
+    within_budget_count: int = Field(default=0, description="Count of eligible properties fitting within total trip budget (or lodging allocation when no total)")
+    over_budget_count: int = Field(default=0, description="Count of eligible properties exceeding total trip budget")
+    lowest_cost_option: Optional[AccommodationRecommendationItem] = Field(default=None, description="Lowest total stay cost eligible property")
+    over_budget_recommendations: List[AccommodationRecommendationItem] = Field(default_factory=list, description="Suitable properties separated as over total budget")
+    additional_budget_required: Optional[float] = Field(default=None, description="Shortfall vs lowest-cost eligible property total stay cost")
+    suggested_revised_trip_budget: Optional[float] = Field(default=None, description="Suggested revised total group trip budget based on minimum stay + baseline")
+    availability_disclaimer: str = Field(default=AVAILABILITY_DISCLAIMER)
+    status_message: Optional[str] = Field(default=None, description="Actionable plain-language status explanation for the UI")

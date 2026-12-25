@@ -360,6 +360,7 @@ class IntraDayRouteOptimizer:
         return_leg: Optional[RouteLegSchema] = None
 
         transit_rates = self.TRANSPORT_RATES.get(transport_mode, {"per_km": 15.0, "base": 30.0})
+        from app.services.budget_estimation_service import compute_local_transport_leg_cost
 
         # 1. Accommodation Origin Leg (if accommodation specified)
         if accommodation and sequence:
@@ -368,7 +369,14 @@ class IntraDayRouteOptimizer:
             # In matrix: accommodation is node 0, first attraction is node (first_attr_idx + 1)
             dist_from_acc = float(dist_matrix[0, first_attr_idx + 1])
             time_from_acc = float(time_matrix[0, first_attr_idx + 1])
-            acc_leg_cost = (dist_from_acc * transit_rates["per_km"]) + transit_rates["base"]
+            acc_leg_calc = compute_local_transport_leg_cost(
+                mode=transport_mode,
+                distance_km=dist_from_acc,
+                party_size=party_size,
+                include_base_fare=True,
+                rates_override=self.TRANSPORT_RATES,
+            )
+            acc_leg_cost = acc_leg_calc["total_cost"]
 
             curr_time += time_from_acc
             total_travel += time_from_acc
@@ -388,6 +396,10 @@ class IntraDayRouteOptimizer:
                 from_type="accommodation",
                 to_type="attraction",
                 provenance_method="haversine_with_road_winding_factor",
+                vehicles_needed=acc_leg_calc["vehicles_needed"],
+                passengers_per_vehicle=acc_leg_calc["passengers_per_vehicle"],
+                billing_type=acc_leg_calc["billing_type"],
+                unit_cost=acc_leg_calc["unit_cost"],
             )
             legs.append(origin_leg)
 
@@ -440,9 +452,14 @@ class IntraDayRouteOptimizer:
 
                 dist_from_prev = float(dist_matrix[mat_from, mat_to])
                 travel_time_from_prev = float(time_matrix[mat_from, mat_to])
-                leg_cost = (dist_from_prev * transit_rates["per_km"]) + (
-                    transit_rates["base"] if (order_idx == 2 and not accommodation) else 0.0
+                leg_calc = compute_local_transport_leg_cost(
+                    mode=transport_mode,
+                    distance_km=dist_from_prev,
+                    party_size=party_size,
+                    include_base_fare=(order_idx == 2 and not accommodation),
+                    rates_override=self.TRANSPORT_RATES,
                 )
+                leg_cost = leg_calc["total_cost"]
 
                 curr_time += travel_time_from_prev
                 total_travel += travel_time_from_prev
@@ -465,6 +482,10 @@ class IntraDayRouteOptimizer:
                         from_type="attraction",
                         to_type="attraction",
                         provenance_method="haversine_with_road_winding_factor",
+                        vehicles_needed=leg_calc["vehicles_needed"],
+                        passengers_per_vehicle=leg_calc["passengers_per_vehicle"],
+                        billing_type=leg_calc["billing_type"],
+                        unit_cost=leg_calc["unit_cost"],
                     )
                 )
             elif order_idx == 1 and accommodation:
@@ -534,7 +555,14 @@ class IntraDayRouteOptimizer:
             # In matrix: last attraction is node (last_attr_idx + 1), accommodation is node 0
             dist_to_acc = float(dist_matrix[last_attr_idx + 1, 0])
             time_to_acc = float(time_matrix[last_attr_idx + 1, 0])
-            ret_leg_cost = dist_to_acc * transit_rates["per_km"]
+            ret_leg_calc = compute_local_transport_leg_cost(
+                mode=transport_mode,
+                distance_km=dist_to_acc,
+                party_size=party_size,
+                include_base_fare=False,
+                rates_override=self.TRANSPORT_RATES,
+            )
+            ret_leg_cost = ret_leg_calc["total_cost"]
 
             curr_time += time_to_acc
             total_travel += time_to_acc
@@ -554,6 +582,10 @@ class IntraDayRouteOptimizer:
                 from_type="attraction",
                 to_type="accommodation",
                 provenance_method="haversine_with_road_winding_factor",
+                vehicles_needed=ret_leg_calc["vehicles_needed"],
+                passengers_per_vehicle=ret_leg_calc["passengers_per_vehicle"],
+                billing_type=ret_leg_calc["billing_type"],
+                unit_cost=ret_leg_calc["unit_cost"],
             )
             legs.append(return_leg)
 

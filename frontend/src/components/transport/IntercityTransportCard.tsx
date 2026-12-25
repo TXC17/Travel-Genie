@@ -29,6 +29,9 @@ interface IntercityTransportCardProps {
   partySize?: number;
   budget?: number;
   initialOrigin?: string;
+  onOriginChange?: (origin: string) => void;
+  tripType?: 'one_way' | 'round_trip';
+  onTripTypeChange?: (t: 'one_way' | 'round_trip') => void;
 }
 
 const COMMON_ORIGINS = [
@@ -53,22 +56,35 @@ const MODE_ICONS: Record<string, React.ReactNode> = {
 
 export const IntercityTransportCard: React.FC<IntercityTransportCardProps> = ({
   destinationId,
-  partySize = 2,
+  partySize = 1,
   budget,
   initialOrigin = 'Bengaluru',
+  onOriginChange,
+  tripType = 'one_way',
+  onTripTypeChange,
 }) => {
+  const safeParty = Math.max(1, partySize || 1);
   const [origin, setOrigin] = useState<string>(initialOrigin);
+  const [localTripType, setLocalTripType] = useState<'one_way' | 'round_trip'>(tripType);
   const [customOrigin, setCustomOrigin] = useState<string>('');
   const [data, setData] = useState<IntercityRecommendationResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedMode, setExpandedMode] = useState<string | null>(null);
 
+  const effectiveTripType = onTripTypeChange ? tripType : localTripType;
+
   useEffect(() => {
-    if (origin && destinationId) {
-      fetchRecommendations(origin);
+    if (!origin || !destinationId) return;
+    if (origin.trim().toLowerCase() === destinationId.trim().toLowerCase()) {
+      // Automatically swap origin to a different major hub to avoid spurious HTTP 400
+      const fallbackOrigin = destinationId.trim().toLowerCase() === 'mumbai' ? 'Bengaluru' : 'Mumbai';
+      setOrigin(fallbackOrigin);
+      if (onOriginChange) onOriginChange(fallbackOrigin);
+      return;
     }
-  }, [origin, destinationId, partySize, budget]);
+    fetchRecommendations(origin);
+  }, [origin, destinationId, safeParty, budget, effectiveTripType]);
 
   const fetchRecommendations = async (targetOrigin: string) => {
     if (!targetOrigin.trim()) return;
@@ -78,8 +94,9 @@ export const IntercityTransportCard: React.FC<IntercityTransportCardProps> = ({
       const res = await transportService.getIntercityRecommendations({
         origin: targetOrigin.trim(),
         destination: destinationId,
-        party_size: partySize,
+        party_size: safeParty,
         budget: budget,
+        trip_type: effectiveTripType,
       });
       setData(res);
       // Auto-expand best-ranked option
@@ -99,7 +116,9 @@ export const IntercityTransportCard: React.FC<IntercityTransportCardProps> = ({
   const handleCustomOriginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (customOrigin.trim()) {
-      setOrigin(customOrigin.trim());
+      const next = customOrigin.trim();
+      setOrigin(next);
+      if (onOriginChange) onOriginChange(next);
     }
   };
 
@@ -120,19 +139,40 @@ export const IntercityTransportCard: React.FC<IntercityTransportCardProps> = ({
             <span>Travel Modes to {destinationId.toUpperCase()}</span>
           </h3>
           <p className="text-xs text-slate-500 dark:text-neutral-400">
-            Compare intercity transit (Car, Bike, Bus, Train, Flight, Boat) from your departure city for {partySize} traveler{partySize > 1 ? 's' : ''}.
+            Compare intercity transit (Car, Bike, Bus, Train, Flight, Boat) from your departure city for {safeParty} traveler{safeParty > 1 ? 's' : ''}.
           </p>
         </div>
 
-        <button
-          onClick={() => fetchRecommendations(origin)}
-          disabled={loading}
-          className="liquid-btn px-3 py-1.5 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-200 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
-          title="Refresh recommendations"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Recalculate</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 dark:border-neutral-700 overflow-hidden text-[11px] font-bold">
+            {(['one_way', 'round_trip'] as const).map((tt) => (
+              <button
+                key={tt}
+                type="button"
+                onClick={() => {
+                  if (onTripTypeChange) onTripTypeChange(tt);
+                  else setLocalTripType(tt);
+                }}
+                className={`px-2.5 py-1.5 cursor-pointer transition-colors ${
+                  effectiveTripType === tt
+                    ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-black'
+                    : 'bg-white dark:bg-neutral-900 text-slate-600 dark:text-neutral-300'
+                }`}
+              >
+                {tt === 'one_way' ? 'One-Way' : 'Round-Trip'}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => fetchRecommendations(origin)}
+            disabled={loading}
+            className="liquid-btn px-3 py-1.5 bg-slate-100 dark:bg-neutral-800 hover:bg-slate-200 dark:hover:bg-neutral-700 text-slate-700 dark:text-neutral-200 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+            title="Refresh recommendations"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Recalculate</span>
+          </button>
+        </div>
       </div>
 
       {/* Origin Selector */}
@@ -148,6 +188,7 @@ export const IntercityTransportCard: React.FC<IntercityTransportCardProps> = ({
               onClick={() => {
                 setOrigin(city);
                 setCustomOrigin('');
+                if (onOriginChange) onOriginChange(city);
               }}
               className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 origin.toLowerCase() === city.toLowerCase()
@@ -309,7 +350,7 @@ export const IntercityTransportCard: React.FC<IntercityTransportCardProps> = ({
 
                           <div>
                             <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                              Total ({partySize}p)
+                              Total ({safeParty}p • {effectiveTripType === 'round_trip' ? 'RT' : 'OW'})
                             </span>
                             <span className="text-sm font-extrabold text-slate-900 dark:text-white">
                               ₹{opt.estimated_total_cost?.toLocaleString()}

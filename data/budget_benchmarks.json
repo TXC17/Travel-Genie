@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "classification": "TIER_2_CURATED_BENCHMARK_ASSUMPTION",
+  "description": "Configurable benchmark assumptions used by Travel Genie's dynamic group budget estimation engine when live vendor tariffs, dining plans, or generated itineraries are unavailable. Values are NOT official government tariffs or guaranteed vendor quotes.",
+  "currency": "INR",
+  "max_safe_budget_inr": 100000000000.0,
+  "min_budget_inr": 500.0,
+  "daily_meals_per_person_inr": {
+    "economical": 350.0,
+    "comfortable": 650.0,
+    "premium": 1300.0,
+    "provenance": {
+      "rate_type": "curated_benchmark_estimate",
+      "verification_status": "ESTIMATED_BENCHMARK",
+      "source": "Curated domestic India daily meal allowance assumption (breakfast, lunch, dinner, tea/snacks)",
+      "units": "INR/person/day",
+      "notes": "Actual dining expenditure varies significantly by restaurant tier, city, and dietary choices."
+    }
+  },
+  "incidental_contingency_pct": {
+    "economical": 0.05,
+    "comfortable": 0.08,
+    "premium": 0.12,
+    "provenance": {
+      "rate_type": "optional_contingency_allowance",
+      "verification_status": "ASSUMPTION",
+      "source": "Configurable contingency reserve for drinking water, parking, tips, and minor unforeseen expenses",
+      "units": "fraction_of_trip_subtotal",
+      "notes": "Optional contingency allowance; clearly separated from confirmed or base ticket/lodging expenditures."
+    }
+  },
+  "local_transport_benchmarks": {
+    "estimated_daily_sightseeing_km": 22.0,
+    "default_mode_by_tier": {
+      "economical": "public",
+      "comfortable": "auto",
+      "premium": "car"
+    },
+    "vehicle_capacities": {
+      "walking": 999,
+      "auto": 3,
+      "car": 4,
+      "taxi": 6,
+      "rental": 5,
+      "public": 1
+    },
+    "billing_models": {
+      "walking": "free",
+      "auto": "per_vehicle",
+      "car": "per_vehicle",
+      "taxi": "per_vehicle",
+      "rental": "per_vehicle",
+      "public": "per_person"
+    },
+    "provenance": {
+      "rate_type": "computed_estimate",
+      "verification_status": "ESTIMATED_BENCHMARK",
+      "source": "Pre-itinerary local distance baseline replaced automatically by actual itinerary route distance post-generation",
+      "units": "km/day",
+      "notes": "Prevents double counting: post-itinerary estimates reuse itinerary.total_travel_distance_km and day_estimated_transit_cost directly."
+    }
+  },
+  "intercity_transport_benchmarks": {
+    "default_trip_type": "one_way",
+    "default_mode_by_tier": {
+      "economical": "train",
+      "comfortable": "bus",
+      "premium": "flight"
+    },
+    "notes": "Only computed when an origin city is supplied by the user. One-way by default; round-trip multiplies applicable group fare by 2 when explicitly selected."
+  },
+  "slider_configuration": {
+    "headroom_multiplier": 1.35,
+    "recommended_fallback_multiplier": 1.8,
+    "selected_budget_headroom": 1.25,
+    "minimum_slider_floor_inr": 2000.0,
+    "default_initial_slider_max_inr": 100000.0
+  },
+  "lodging_allocation_ratios": {
+    "Budget": 0.3,
+    "Standard": 0.4,
+    "Luxury": 0.5
+  }
+}

@@ -15,12 +15,14 @@ from sqlalchemy.orm import Session
 from app.models.accommodation import Accommodation
 from app.models.destination import Destination
 from app.schemas.accommodation import (
+    AVAILABILITY_DISCLAIMER,
     AccommodationResponse,
     AccommodationRecommendationRequest,
     AccommodationRecommendationItem,
     AccommodationBudgetContext,
     AccommodationRecommendationResponse,
 )
+from app.core.money import calculate_rooms_required, format_inr, round_inr
 
 
 def get_data_dir() -> Path:
@@ -179,8 +181,9 @@ class AccommodationService:
         max_price_per_night: Optional[float] = None,
         accommodation_type: Optional[str] = None,
     ) -> List[AccommodationResponse]:
-        """Fetch filtered accommodations from DB or fallback JSON."""
-        dest_norm = destination_id.strip().lower()
+        """Fetch filtered accommodations from DB or fallback JSON (alias-aware)."""
+        from app.services.destination_service import DestinationService
+        dest_norm = DestinationService.resolve_destination_id(destination_id.strip().lower())
         query = db.query(Accommodation).filter(
             Accommodation.destination_id == dest_norm,
             Accommodation.is_active == True,
@@ -268,11 +271,12 @@ class AccommodationService:
         Calculates nights, required rooms, total stay cost, budget fit, and transparent explanations.
         Validates date ranges strictly (at least 1 night) and accounts for budget components accurately.
         """
-        dest_norm = request.destination_id.strip().lower()
+        from app.services.destination_service import DestinationService
+        dest_norm = DestinationService.resolve_destination_id(request.destination_id.strip().lower())
 
         # Destination display name
         dest_obj = db.query(Destination).filter(Destination.id == dest_norm).first()
-        destination_name = dest_obj.name if dest_obj else dest_norm.title()
+        destination_name = dest_obj.name if dest_obj else dest_norm.replace("_", " ").title()
 
         # 1. Strict stay duration & nights validation
         try:
@@ -292,6 +296,7 @@ class AccommodationService:
         # 2. Category normalization & candidate fetching
         category_filter = request.category or request.budget_tier
         norm_cat = cls.normalize_category(category_filter) or "all"
+        all_dest_inventory = cls.get_accommodations_for_destination(db=db, destination_id=dest_norm)
 
         candidates = cls.get_accommodations_for_destination(
             db=db,
@@ -305,29 +310,33 @@ class AccommodationService:
 
         # Dataset depth and status explanation
         category_data_status = None
-        if norm_cat == "ultra_luxury":
+        if not all_dest_inventory:
+            category_data_status = (
+                f"Accommodation inventory data is currently unavailable for {destination_name}. "
+                "No properties have been fabricated."
+            )
+        elif norm_cat == "ultra_luxury":
             if len(candidates) == 1:
                 category_data_status = (
                     f"Curated dataset currently contains 1 verified Ultra-Luxury benchmark property for {destination_name}. "
                     f"Additional 5-star resort/palace benchmarks require verified regional tariff data."
                 )
             elif len(candidates) == 0:
-                category_data_status = f"No verified accommodation records found in the Ultra-Luxury category for {destination_name}."
+                category_data_status = f"No verified properties are currently available in the Ultra-Luxury category for {destination_name}."
         elif norm_cat == "ultra_budget":
             if len(candidates) == 0:
-                category_data_status = f"No verified accommodation records found in the Ultra-Budget category for {destination_name}."
+                category_data_status = f"No verified properties are currently available in the Ultra-Budget category for {destination_name}."
             elif len(candidates) <= 2:
                 category_data_status = f"Curated dataset contains {len(candidates)} verified Ultra-Budget property/properties for {destination_name}."
         elif norm_cat == "moderate":
             if len(candidates) == 0:
-                category_data_status = f"No verified accommodation records found in the Moderate / Mid-Range category for {destination_name}."
+                category_data_status = f"No verified properties are currently available in the Moderate / Mid-Range category for {destination_name}."
+        elif len(candidates) == 0 and request.preferred_type:
+            category_data_status = f"No verified {request.preferred_type.title()} properties are currently available for {destination_name}."
 
-        # If strict filtering produced nothing and user did not specify a category or tier, relax filters
-        if not candidates and norm_cat == "all" and not request.budget_tier:
-            candidates = cls.get_accommodations_for_destination(
-                db=db,
-                destination_id=dest_norm,
-            )
+        # If strict filtering produced nothing and user did not specify a category, tier, max price, or type, relax filters
+        if not candidates and norm_cat == "all" and not request.budget_tier and not request.preferred_type and request.max_price_per_night is None:
+            candidates = list(all_dest_inventory)
 
         # 3. Determine budget tier & allocation limit
         party_size = max(request.party_size, 1)
@@ -438,30 +447,69 @@ class AccommodationService:
 
         # 4. Multi-criteria evaluation for each candidate
         for acc in candidates:
-            # Capacity & Rooms needed based strictly on property room capacity
-            capacity = max(acc.room_capacity, 1)
-            rooms_needed = max(1, math.ceil(party_size / capacity))
-            total_cost = nights * acc.price_per_night * rooms_needed
-            total_accounted = total_cost + transit_cost
+            # Capacity & pricing model (per-room default; per-bed only when provenance explicitly supports it)
+            prov_dict = acc.provenance if isinstance(acc.provenance, dict) else {}
+            pricing_model = str(getattr(acc, "pricing_model", None) or prov_dict.get("pricing_model") or "per_room").lower()
+            price_per_bed = getattr(acc, "price_per_bed", None)
+            if price_per_bed is None and prov_dict.get("price_per_bed") is not None:
+                price_per_bed = float(prov_dict["price_per_bed"])
 
-            # Budget analysis
+            capacity = max(acc.room_capacity, 1)
+            rooms_needed = calculate_rooms_required(party_size, capacity)
+            if pricing_model == "per_bed" and price_per_bed is not None:
+                pricing_unit = "bed"
+                beds_needed = party_size
+                total_cost = round_inr(nights * float(price_per_bed) * beds_needed)
+            else:
+                pricing_model = "per_room"
+                pricing_unit = "room"
+                beds_needed = None
+                total_cost = round_inr(nights * float(acc.price_per_night) * rooms_needed)
+
+            stay_cost_per_traveler = round_inr(total_cost / party_size)
+            total_accounted = round_inr(total_cost + transit_cost)
+
+            verified_total_cap = getattr(acc, "verified_total_capacity", None)
+            if verified_total_cap is None and prov_dict.get("verified_total_capacity") is not None:
+                verified_total_cap = int(prov_dict["verified_total_capacity"])
+            can_accommodate_group: Optional[bool] = (
+                (verified_total_cap >= party_size) if verified_total_cap is not None else None
+            )
+
+            # Total-budget feasibility & shortfall (independent of lodging allocation %)
+            is_within_total = (
+                (total_cost <= request.total_budget) if request.total_budget is not None else None
+            )
+            budget_shortfall = (
+                round_inr(max(0.0, total_cost - request.total_budget))
+                if request.total_budget is not None
+                else None
+            )
+
+            # Budget analysis (progressive penalty prevents severely over-budget luxury stays from topping tight budgets!)
             if allocated_budget is not None and allocated_budget > 0:
                 is_within_budget = total_cost <= allocated_budget
                 if is_within_budget:
                     ratio = total_cost / allocated_budget
                     budget_fit_score = round(max(0.70, 1.0 - abs(0.85 - ratio) * 0.3), 3)
+                elif request.total_budget is not None and request.total_budget > 0 and total_cost > request.total_budget:
+                    over_total_ratio = (total_cost - request.total_budget) / max(request.total_budget, 1.0)
+                    budget_fit_score = round(max(0.01, 0.30 / (1.0 + 1.5 * over_total_ratio)), 3)
                 else:
-                    overage_ratio = (total_cost - allocated_budget) / allocated_budget
-                    budget_fit_score = round(max(0.10, 1.0 - min(overage_ratio, 1.0) * 0.8), 3)
+                    overage_ratio = (total_cost - allocated_budget) / max(allocated_budget, 1.0)
+                    budget_fit_score = round(max(0.32, 0.70 - min(overage_ratio, 1.0) * 0.38), 3)
             elif request.total_budget is not None and request.total_budget > 0:
                 is_within_budget = total_cost <= request.total_budget
-                budget_fit_score = 0.85 if is_within_budget else 0.20
+                if is_within_budget:
+                    budget_fit_score = 0.85
+                else:
+                    over_total_ratio = (total_cost - request.total_budget) / max(request.total_budget, 1.0)
+                    budget_fit_score = round(max(0.01, 0.30 / (1.0 + 1.5 * over_total_ratio)), 3)
             else:
                 is_within_budget = True
                 budget_fit_score = 0.85
 
             # Rating score (Honest: neutral 0.70 if unrated, never assume 5.0 or 0.0)
-            prov_dict = acc.provenance if isinstance(acc.provenance, dict) else {}
             has_valid_rating = (
                 acc.rating is not None
                 and acc.rating > 0.0
@@ -630,6 +678,13 @@ class AccommodationService:
                         3,
                     )
 
+            # Progressive feasibility multiplier when total stay cost exceeds entire trip budget
+            # Prevents e.g. a ₹3.9L luxury resort from scoring 84% match on a ₹60k total group budget
+            if request.total_budget is not None and request.total_budget > 0 and total_cost > request.total_budget:
+                over_total_ratio = (total_cost - request.total_budget) / max(request.total_budget, 1.0)
+                feasibility_mult = max(0.35, 1.0 / (1.0 + 0.35 * over_total_ratio))
+                match_score = round(min(1.0, max(0.01, match_score * feasibility_mult)), 3)
+
             # Multi-category budget calculations
             remaining_after_acc = (
                 (request.total_budget - total_cost) if request.total_budget is not None else None
@@ -645,12 +700,28 @@ class AccommodationService:
 
             # Explainable match reasons
             reasons = []
-            reasons.append(
-                f"Category: {acc.category} ({acc.accommodation_type.title()}) — {rooms_needed} room{'s' if rooms_needed > 1 else ''} for {party_size} traveler{'s' if party_size > 1 else ''} across {nights} night{'s' if nights > 1 else ''}"
-            )
-            reasons.append(
-                f"Estimated tariff: ₹{acc.price_per_night:,.0f}/night benchmark (estimated total stay: ₹{total_cost:,.0f})"
-            )
+            if pricing_model == "per_bed" and beds_needed is not None:
+                reasons.append(
+                    f"Category: {acc.category} ({acc.accommodation_type.title()}) — {beds_needed} bed{'s' if beds_needed > 1 else ''} (per-bed billing) for {party_size} traveler{'s' if party_size > 1 else ''} across {nights} night{'s' if nights > 1 else ''}"
+                )
+                reasons.append(
+                    f"Estimated tariff: {format_inr(float(price_per_bed))}/bed/night (estimated total stay: {format_inr(total_cost)}, {format_inr(stay_cost_per_traveler)}/traveller)"
+                )
+            else:
+                reasons.append(
+                    f"Category: {acc.category} ({acc.accommodation_type.title()}) — {rooms_needed} room{'s' if rooms_needed > 1 else ''} ({capacity}/rm) for {party_size} traveler{'s' if party_size > 1 else ''} across {nights} night{'s' if nights > 1 else ''}"
+                )
+                reasons.append(
+                    f"Estimated tariff: {format_inr(acc.price_per_night)}/room/night benchmark (estimated total stay: {format_inr(total_cost)}, {format_inr(stay_cost_per_traveler)}/traveller)"
+                )
+            if can_accommodate_group is False and verified_total_cap is not None:
+                reasons.append(
+                    f"Capacity limitation: verified total property capacity ({verified_total_cap}) is below group size ({party_size})"
+                )
+            elif can_accommodate_group is None:
+                reasons.append(
+                    "Estimated room requirement. Actual room availability and group booking eligibility must be confirmed with the property."
+                )
 
             if is_within_budget and allocated_budget:
                 reasons.append(
@@ -742,33 +813,111 @@ class AccommodationService:
                     distance_reduction_vs_max_km=savings_km,
                     provenance_distance_method="haversine_with_road_winding_factor",
                     road_winding_factor=cls.ROAD_WINDING_FACTOR,
+                    pricing_model=pricing_model,
+                    pricing_unit=pricing_unit,
+                    beds_needed=beds_needed,
+                    stay_cost_per_traveler=stay_cost_per_traveler,
+                    budget_shortfall=budget_shortfall,
+                    is_within_total_budget=is_within_total,
+                    can_accommodate_group=can_accommodate_group,
+                    verified_total_capacity=verified_total_cap,
+                    availability_disclaimer=AVAILABILITY_DISCLAIMER,
                 )
             )
 
-        # Sort recommendations by match_score descending with deterministic ID tie-breaker
-        recommendation_items.sort(key=lambda item: (-item.match_score, str(item.accommodation.id)))
+        # Sort deterministically:
+        # 1. Properties with verified insufficient total capacity go last
+        # 2. Match score descending (incorporates progressive total-budget overrun penalty)
+        # 3. Lower total cost, then accommodation ID tie-breaker
+        def _sort_key(item: AccommodationRecommendationItem):
+            cap_rank = 0 if item.can_accommodate_group is False else 1
+            return (-cap_rank, -item.match_score, item.total_cost, str(item.accommodation.id))
+
+        recommendation_items.sort(key=_sort_key)
+
+        # Classify explicit Case A-H status and alternatives (never silently empty!)
+        eligible_items = [it for it in recommendation_items if it.can_accommodate_group is not False]
+        lowest_cost_item = min(eligible_items, key=lambda x: (x.total_cost, x.accommodation.id)) if eligible_items else None
+        over_budget_items = [
+            it for it in recommendation_items
+            if (request.total_budget is not None and not it.is_within_total_budget)
+            or (request.total_budget is None and not it.is_within_budget)
+        ]
+        within_total_count = len([it for it in eligible_items if it.is_within_total_budget is not False])
+        within_alloc_count = len([it for it in eligible_items if it.is_within_budget])
+        additional_needed: Optional[float] = None
+        suggested_revised: Optional[float] = None
+        status_message: Optional[str] = None
+
+        if not all_dest_inventory:
+            result_status = "NO_INVENTORY"
+            status_message = (
+                f"Accommodation data is currently unavailable for {destination_name}. "
+                "No properties have been fabricated."
+            )
+        elif not recommendation_items:
+            result_status = "NO_CATEGORY_MATCH"
+            status_message = (
+                "No verified properties are currently available in this category for the selected destination."
+            )
+        elif not eligible_items:
+            result_status = "CAPACITY_LIMITED"
+            status_message = (
+                f"Cataloged properties for {destination_name} have verified total capacity lower than {party_size} travellers."
+            )
+        elif request.total_budget is not None and within_alloc_count == 0:
+            result_status = "INSUFFICIENT_BUDGET"
+            if lowest_cost_item is not None:
+                if lowest_cost_item.total_cost > request.total_budget:
+                    additional_needed = round_inr(lowest_cost_item.total_cost - request.total_budget)
+                elif allocated_budget is not None and lowest_cost_item.total_cost > allocated_budget:
+                    additional_needed = round_inr(lowest_cost_item.total_cost - allocated_budget)
+                # Suggest realistic revised group budget (lodging ~40% or lowest + estimated meals/local)
+                est_non_lodging = round_inr(party_size * (nights + 1) * 500.0)
+                suggested_revised = round_inr(max(lowest_cost_item.total_cost + est_non_lodging, lowest_cost_item.total_cost / 0.40))
+                if within_total_count > 0:
+                    status_message = (
+                        f"No properties fit the target lodging allocation ({format_inr(allocated_budget or 0)}), "
+                        f"but {within_total_count} eligible option(s) fit within your total budget of {format_inr(request.total_budget)}. "
+                        f"Lowest stay cost is {format_inr(lowest_cost_item.total_cost)} ({format_inr(lowest_cost_item.stay_cost_per_traveler or 0)}/traveller)."
+                    )
+                else:
+                    status_message = (
+                        f"All eligible properties exceed your total budget of {format_inr(request.total_budget)} "
+                        f"for {party_size} traveller(s) across {nights} night(s). "
+                        f"Lowest estimated stay cost is {format_inr(lowest_cost_item.total_cost)} "
+                        f"(requires an additional {format_inr(additional_needed or 0)} for lodging alone)."
+                    )
+        else:
+            result_status = "SUFFICIENT_BUDGET"
+            status_message = (
+                f"Showing {len(recommendation_items)} benchmark stay option(s) for {party_size} traveller(s) "
+                f"across {nights} night(s)."
+            )
 
         # Summary generation
         top_name = recommendation_items[0].accommodation.name if recommendation_items else "lodging options"
         top_cost = recommendation_items[0].total_cost if recommendation_items else 0.0
 
-        if is_itinerary_aware:
+        if is_itinerary_aware and recommendation_items:
             summary = (
                 f"Found {len(recommendation_items)} authentic accommodation option(s) in {destination_name} for "
                 f"{nights} night(s) and {party_size} traveler(s), ranked by itinerary location centrality across "
-                f"{len(day_waypoints)} planned day(s). Top recommended: {top_name} at ₹{top_cost:,.0f} total."
+                f"{len(day_waypoints)} planned day(s). Top recommended: {top_name} at {format_inr(top_cost)} total."
             )
-        elif allocated_budget:
+        elif allocated_budget and recommendation_items:
             summary = (
                 f"Found {len(recommendation_items)} authentic accommodation option(s) in {destination_name} for "
-                f"{nights} night(s) and {party_size} traveler(s). Target lodging budget: ₹{allocated_budget:,.0f} "
-                f"({budget_tier} tier). Top recommended: {top_name} at ₹{top_cost:,.0f} total."
+                f"{nights} night(s) and {party_size} traveler(s). Target lodging budget: {format_inr(allocated_budget)} "
+                f"({budget_tier} tier). Top recommended: {top_name} at {format_inr(top_cost)} total."
+            )
+        elif recommendation_items:
+            summary = (
+                f"Found {len(recommendation_items)} authentic accommodation option(s) in {destination_name} for "
+                f"{nights} night(s) and {party_size} traveler(s). Top recommended: {top_name} at {format_inr(top_cost)} total."
             )
         else:
-            summary = (
-                f"Found {len(recommendation_items)} authentic accommodation option(s) in {destination_name} for "
-                f"{nights} night(s) and {party_size} traveler(s). Top recommended: {top_name} at ₹{top_cost:,.0f} total."
-            )
+            summary = status_message or f"No accommodation options matched your current filters in {destination_name}."
 
         # Room capacity for response-level context:
         # Match top recommended accommodation capacity, with fallback to standard double room capacity
@@ -817,4 +966,13 @@ class AccommodationService:
             activity_center_coordinates=activity_centroid,
             category_filter=norm_cat,
             category_data_status=category_data_status,
+            result_status=result_status,
+            within_budget_count=within_total_count,
+            over_budget_count=len(over_budget_items),
+            lowest_cost_option=lowest_cost_item,
+            over_budget_recommendations=over_budget_items,
+            additional_budget_required=additional_needed,
+            suggested_revised_trip_budget=suggested_revised,
+            availability_disclaimer=AVAILABILITY_DISCLAIMER,
+            status_message=status_message,
         )

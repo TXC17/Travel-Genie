@@ -79,6 +79,10 @@ export interface RouteLeg {
   to_type?: 'accommodation' | 'attraction' | string;
   provenance_method?: string;
   provenance_classification?: string;
+  vehicles_needed?: number;
+  passengers_per_vehicle?: number | null;
+  billing_type?: string;
+  unit_cost?: number | null;
 }
 
 export interface ScheduledVisitItem {
@@ -324,6 +328,10 @@ export interface IntercityOption {
   group_suitability_score: number;
   group_suitability_label: string;
   group_suitability_notes: string;
+  vehicles_needed?: number | null;
+  billing_type?: string;
+  trip_type?: 'one_way' | 'round_trip' | string;
+  one_way_total_cost?: number | null;
   budget_compatibility: BudgetCompatibility;
   score: number;
   rank: number;
@@ -354,6 +362,7 @@ export interface IntercityRecommendationParams {
   party_size?: number;
   budget?: number;
   user_preferred_mode?: string;
+  trip_type?: 'one_way' | 'round_trip';
 }
 
 // ==========================================
@@ -374,6 +383,9 @@ export interface Accommodation {
   rating?: number | null;
   review_count?: number | null;
   room_capacity: number;
+  pricing_model?: 'per_room' | 'per_bed' | string;
+  price_per_bed?: number | null;
+  verified_total_capacity?: number | null;
   amenities: string[];
   image_url?: string;
   booking_url?: string;
@@ -429,6 +441,15 @@ export interface AccommodationRecommendationItem {
   distance_reduction_vs_max_km?: number;
   provenance_distance_method?: string;
   road_winding_factor?: number;
+  pricing_model?: 'per_room' | 'per_bed' | string;
+  pricing_unit?: 'room' | 'bed' | string;
+  beds_needed?: number | null;
+  stay_cost_per_traveler?: number | null;
+  budget_shortfall?: number | null;
+  is_within_total_budget?: boolean | null;
+  can_accommodate_group?: boolean | null;
+  verified_total_capacity?: number | null;
+  availability_disclaimer?: string;
 }
 
 export interface AccommodationBudgetContext {
@@ -464,4 +485,132 @@ export interface AccommodationRecommendationResponse {
   activity_center_coordinates?: { latitude: number; longitude: number };
   category_filter?: string;
   category_data_status?: string | null;
+  result_status?: 'SUFFICIENT_BUDGET' | 'INSUFFICIENT_BUDGET' | 'NO_CATEGORY_MATCH' | 'NO_INVENTORY' | 'CAPACITY_LIMITED' | string;
+  within_budget_count?: number;
+  over_budget_count?: number;
+  lowest_cost_option?: AccommodationRecommendationItem | null;
+  over_budget_recommendations?: AccommodationRecommendationItem[];
+  additional_budget_required?: number | null;
+  suggested_revised_trip_budget?: number | null;
+  availability_disclaimer?: string;
+  status_message?: string | null;
+}
+
+// ==========================================
+// Dynamic Group-Based Budget Estimation Types
+// ==========================================
+
+export interface BudgetTierBreakdown {
+  tier_key: 'economical' | 'comfortable' | 'premium';
+  label: string;
+  total_estimated_budget?: number | null;
+  accommodation_cost?: number | null;
+  local_transport_cost: number;
+  intercity_transport_cost?: number | null;
+  attraction_entry_cost: number;
+  meal_cost: number;
+  incidental_cost: number;
+  per_person_total?: number | null;
+  per_person_per_day?: number | null;
+  accommodation_name?: string | null;
+  accommodation_id?: string | null;
+  accommodation_category?: string | null;
+  pricing_model: string;
+  units_needed?: number | null;
+  pricing_unit: string;
+  local_transport_mode: string;
+  local_vehicles_needed: number;
+  intercity_mode?: string | null;
+  is_partial: boolean;
+  notes: string[];
+}
+
+export interface BudgetLineItem {
+  key: string;
+  label: string;
+  amount?: number | null;
+  status: 'verified' | 'estimated' | 'computed' | 'unknown' | 'unselected' | 'not_applicable';
+  provenance_tier: string;
+  is_selected: boolean;
+  included_in_total: boolean;
+  details: string;
+  formula?: string | null;
+}
+
+export interface BudgetEstimateRequest {
+  destination_id: string;
+  party_size: number;
+  duration_days: number;
+  selected_total_budget?: number;
+  start_date?: string;
+  check_in_date?: string;
+  check_out_date?: string;
+  travel_month?: number;
+  accommodation_category?: string;
+  selected_accommodation_id?: string;
+  preferred_transport?: string;
+  origin_city?: string;
+  selected_intercity_mode?: string;
+  intercity_trip_type?: 'one_way' | 'round_trip';
+  interests?: string[];
+  include_meals?: boolean;
+  include_incidentals?: boolean;
+  itinerary_id?: string;
+  trip_id?: string;
+  itinerary_admission_cost?: number;
+  itinerary_local_transit_cost?: number;
+  itinerary_total_distance_km?: number;
+  itinerary_unknown_fee_count?: number;
+  estimate_mode?: 'pre_itinerary' | 'post_itinerary';
+}
+
+export interface BudgetEstimateResponse {
+  destination_id: string;
+  destination_name: string;
+  estimate_mode: 'pre_itinerary' | 'post_itinerary';
+  party_size: number;
+  duration_days: number;
+  nights: number;
+  currency: string;
+  minimum_estimated_budget?: number | null;
+  recommended_budget?: number | null;
+  premium_estimated_budget?: number | null;
+  suggested_slider_maximum: number;
+  suggested_slider_step: number;
+  selected_total_budget?: number | null;
+  budget_per_person?: number | null;
+  budget_per_person_per_day?: number | null;
+  estimated_accommodation_cost?: number | null;
+  estimated_local_transport_cost: number;
+  estimated_intercity_transport_cost?: number | null;
+  estimated_attraction_entry_cost: number;
+  estimated_meal_cost?: number | null;
+  estimated_incidental_cost?: number | null;
+  estimated_total_expenditure?: number | null;
+  accommodation_is_selected: boolean;
+  proposed_accommodation_cost?: number | null;
+  proposed_accommodation_name?: string | null;
+  proposed_rooms_needed?: number | null;
+  proposed_pricing_model?: string | null;
+  intercity_trip_type: 'one_way' | 'round_trip';
+  intercity_is_selected: boolean;
+  intercity_mode_used?: string | null;
+  local_transport_mode: string;
+  local_vehicles_needed: number;
+  local_vehicle_capacity: number;
+  local_billing_type: string;
+  paid_attractions_count: number;
+  free_attractions_count: number;
+  unknown_fee_attractions_count: number;
+  remaining_budget?: number | null;
+  budget_shortfall?: number | null;
+  budget_suitability: string;
+  estimate_completeness: 'complete' | 'partial' | 'insufficient_data';
+  missing_cost_components: string[];
+  tiers: Record<string, BudgetTierBreakdown>;
+  line_items: BudgetLineItem[];
+  warning_message?: string | null;
+  assumptions: string[];
+  calculation_methodology: Record<string, any>;
+  provenance_information: Record<string, any>;
 }

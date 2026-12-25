@@ -9,10 +9,12 @@ import {
 import { MapComponent } from '../components/map/MapComponent';
 import { DayScheduleCard } from '../components/itinerary/DayScheduleCard';
 import { OptimizationMetricsCard } from '../components/itinerary/OptimizationMetricsCard';
+import { TripBudgetBreakdown } from '../components/itinerary/TripBudgetBreakdown';
 import { DeferredAttractionsCard } from '../components/itinerary/DeferredAttractionsCard';
 import { IntercityTransportCard } from '../components/transport/IntercityTransportCard';
 import { AccommodationPicker } from '../components/accommodation/AccommodationPicker';
 import { ChatWidget } from '../components/chat/ChatWidget';
+import { calculateNights } from '../utils/currency';
 import {
   MapPin,
   Calendar,
@@ -49,6 +51,8 @@ export const ItineraryPage: React.FC = () => {
   const [durationDays, setDurationDays] = useState<number | undefined>(
     (location.state?.generatedData as GenerateItineraryResponse | undefined)?.constraints?.duration_days
   );
+  const [originCity, setOriginCity] = useState<string>('Bengaluru');
+  const [intercityTripType, setIntercityTripType] = useState<'one_way' | 'round_trip'>('one_way');
 
   useEffect(() => {
     // Check if passed via router state
@@ -70,9 +74,11 @@ export const ItineraryPage: React.FC = () => {
           setDurationDays(stateData.constraints.duration_days);
         }
       }
-      // If constraints are missing party_size or total_budget, fetch from trip if ID is available
       if (
-        (stateData.constraints?.total_budget === undefined || stateData.constraints?.party_size === undefined) &&
+        (!stateData.constraints?.start_date ||
+          stateData.constraints?.duration_days === undefined ||
+          stateData.constraints?.total_budget === undefined ||
+          stateData.constraints?.party_size === undefined) &&
         (id || stateData.trip_id)
       ) {
         tripService.getTrip(id || stateData.trip_id).then((trip) => {
@@ -195,18 +201,20 @@ export const ItineraryPage: React.FC = () => {
       }
 
       if (trip.selected_accommodation && !selectedAccommodation) {
-        const nights = trip.number_of_days ? Math.max(1, trip.number_of_days) : 2;
+        const nights = calculateNights(trip.number_of_days ?? 1);
         const capacity = trip.selected_accommodation.room_capacity || 2;
-        const rooms = Math.ceil(trip.party_size / Math.max(1, capacity));
-        const cost = trip.selected_accommodation.price_per_night * nights * rooms;
+        const rooms = Math.ceil((trip.party_size || 1) / Math.max(1, capacity));
+        const cost = nights > 0 ? trip.selected_accommodation.price_per_night * nights * rooms : 0;
         setSelectedAccommodation({
           accommodation: trip.selected_accommodation,
           nights,
           rooms_needed: rooms,
           price_per_night: trip.selected_accommodation.price_per_night,
           total_cost: cost,
+          stay_cost_per_traveler: cost / Math.max(1, trip.party_size || 1),
           budget_fit_score: 1.0,
           is_within_budget: cost <= trip.total_budget,
+          is_within_total_budget: cost <= trip.total_budget,
           match_score: 1.0,
           match_reasons: ['Persisted trip accommodation preference'],
           provenance_badge: trip.selected_accommodation.is_verified ? 'VERIFIED' : 'ESTIMATED',
@@ -289,8 +297,20 @@ export const ItineraryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Optimization Statistics Summary Card */}
+      {/* Optimization Statistics Summary Card (AUDIT-01 preserved) */}
       <OptimizationMetricsCard itinerary={itineraryData} />
+
+      {/* Complete Trip Budget Breakdown (Zero Double-Counting) */}
+      <TripBudgetBreakdown
+        itinerary={itineraryData}
+        tripBudget={tripBudget}
+        partySize={partySize}
+        durationDays={durationDays ?? itineraryData.total_days}
+        startDate={startDate}
+        selectedAccommodation={selectedAccommodation}
+        originCity={originCity}
+        intercityTripType={intercityTripType}
+      />
 
       {/* Deferred Attractions Accordion (if any) */}
       <DeferredAttractionsCard deferredAttractions={itineraryData.deferred_attractions} />
@@ -365,6 +385,10 @@ export const ItineraryPage: React.FC = () => {
         destinationId={itineraryData.destination_id}
         partySize={partySize}
         budget={tripBudget}
+        initialOrigin={originCity}
+        onOriginChange={setOriginCity}
+        tripType={intercityTripType}
+        onTripTypeChange={setIntercityTripType}
       />
 
       {/* Curated Lodging & Accommodations Assistant */}
@@ -377,6 +401,7 @@ export const ItineraryPage: React.FC = () => {
         itinerary={itineraryData}
         selectedAccommodation={selectedAccommodation}
         onSelectAccommodation={setSelectedAccommodation}
+        onAdjustBudget={(suggested) => setTripBudget(Math.round(suggested))}
       />
 
       {/* Floating AI Chat Assistant with Real-Time Smart Replanning */}

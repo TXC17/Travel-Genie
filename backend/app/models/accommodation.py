@@ -62,3 +62,23 @@ class Accommodation(Base, TimestampMixin):
         """Documented review count from provenance metadata, if available."""
         prov = self.provenance if isinstance(self.provenance, dict) else {}
         return prov.get("review_count")
+
+    @property
+    def pricing_model(self) -> str:
+        """Pricing model ('per_room' default; 'per_bed' only when explicitly documented in provenance)."""
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        return str(prov.get("pricing_model") or "per_room").lower()
+
+    @property
+    def price_per_bed(self) -> Optional[float]:
+        """Per-bed nightly tariff in INR, only when documented in provenance."""
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("price_per_bed")
+        return float(val) if val is not None else None
+
+    @property
+    def verified_total_capacity(self) -> Optional[int]:
+        """Verified total property guest capacity, or None when unknown."""
+        prov = self.provenance if isinstance(self.provenance, dict) else {}
+        val = prov.get("verified_total_capacity")
+        return int(val) if val is not None else None

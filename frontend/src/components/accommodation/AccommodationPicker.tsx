@@ -5,6 +5,7 @@ import {
   AccommodationRecommendationItem,
 } from '../../types';
 import { AccommodationCard } from './AccommodationCard';
+import { addDaysUTC, calculateNights, formatINR } from '../../utils/currency';
 import {
   Hotel,
   Sparkles,
@@ -18,6 +19,7 @@ import {
   CheckCircle2,
   X,
   MapPin,
+  RefreshCw,
 } from 'lucide-react';
 
 interface AccommodationPickerProps {
@@ -30,6 +32,7 @@ interface AccommodationPickerProps {
   itinerary?: any;
   selectedAccommodation?: AccommodationRecommendationItem | null;
   onSelectAccommodation: (item: AccommodationRecommendationItem | null) => void;
+  onAdjustBudget?: (suggestedBudget: number) => void;
 }
 
 export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
@@ -42,33 +45,31 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
   itinerary,
   selectedAccommodation,
   onSelectAccommodation,
+  onAdjustBudget,
 }) => {
   const [data, setData] = useState<AccommodationRecommendationResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('All');
+  const [planOptionalNightForDayTrip, setPlanOptionalNightForDayTrip] = useState<boolean>(false);
+  const [retryToken, setRetryToken] = useState<number>(0);
 
-  // Compute check-out date (UTC-safe to prevent timezone day shifts)
-  const computeCheckOutDate = (start: string, days: number): string => {
-    try {
-      const parts = start.split('-').map(Number);
-      if (parts.length !== 3 || parts.some(isNaN)) {
-        return start;
-      }
-      const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-      d.setUTCDate(d.getUTCDate() + Math.max(days, 1));
-      return d.toISOString().split('T')[0];
-    } catch {
-      return start;
-    }
-  };
+  // Reset optional day-trip stay toggle when duration changes
+  useEffect(() => {
+    setPlanOptionalNightForDayTrip(false);
+  }, [durationDays, destinationId]);
 
+  const isOneDayTrip = Boolean(durationDays && durationDays === 1);
+  const nightsCount = durationDays
+    ? (isOneDayTrip && planOptionalNightForDayTrip ? 1 : calculateNights(durationDays))
+    : 0;
   const checkInDate = startDate;
-  const checkOutDate = (startDate && durationDays) ? computeCheckOutDate(startDate, durationDays) : undefined;
+  const checkOutDate = (startDate && nightsCount > 0) ? addDaysUTC(startDate, nightsCount) : undefined;
   const hasRequiredConstraints = Boolean(
-    destinationId && checkInDate && checkOutDate && partySize && partySize > 0
+    destinationId && startDate && durationDays && durationDays > 0 && partySize && partySize > 0
   );
+  const shouldFetchOvernight = hasRequiredConstraints && nightsCount > 0 && Boolean(checkOutDate);
 
   // Auto-reset selected accommodation if destination has changed
   useEffect(() => {
@@ -80,9 +81,10 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
   useEffect(() => {
     let isCancelled = false;
 
-    if (!hasRequiredConstraints) {
+    if (!shouldFetchOvernight) {
       setData(null);
       setLoading(false);
+      setError(null);
       return;
     }
 
@@ -126,8 +128,9 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
     selectedCategory,
     selectedType,
     intercityTransportCost,
-    hasRequiredConstraints,
+    shouldFetchOvernight,
     itinerary,
+    retryToken,
   ]);
 
   const handleSelect = (item: AccommodationRecommendationItem) => {
@@ -190,7 +193,7 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
         )}
       </div>
 
-      {/* Missing Required Constraints Notice */}
+      {/* Missing Required Constraints Notice (Case E) */}
       {!hasRequiredConstraints && (
         <div className="py-10 px-4 text-center space-y-3 bg-slate-50/50 dark:bg-neutral-900/40 rounded-2xl border border-slate-200/80 dark:border-neutral-800">
           <div className="inline-flex p-3 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 rounded-2xl border border-amber-200 dark:border-amber-900/60">
@@ -205,8 +208,30 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
         </div>
       )}
 
+      {/* One-Day Trip Notice (Case F) */}
+      {hasRequiredConstraints && isOneDayTrip && !planOptionalNightForDayTrip && (
+        <div className="py-8 px-4 text-center space-y-3 bg-sky-50/60 dark:bg-sky-950/25 rounded-2xl border border-sky-200/80 dark:border-sky-900/60">
+          <div className="inline-flex p-3 bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 rounded-2xl">
+            <Calendar className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+            No overnight accommodation is normally required for this one-day itinerary.
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-neutral-400 max-w-md mx-auto">
+            A 1-day trip includes 0 overnight stays. If you plan to stay overnight before or after sightseeing, you can browse optional 1-night benchmark options below.
+          </p>
+          <button
+            type="button"
+            onClick={() => setPlanOptionalNightForDayTrip(true)}
+            className="liquid-btn px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+          >
+            Plan Optional 1-Night Stay
+          </button>
+        </div>
+      )}
+
       {/* Filter Toolbar */}
-      {hasRequiredConstraints && (
+      {shouldFetchOvernight && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             {/* Category Filter */}
@@ -271,7 +296,7 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
       )}
 
       {/* Budget Breakdown Indicator */}
-      {hasRequiredConstraints && data?.budget_context && (
+      {shouldFetchOvernight && data?.budget_context && (
         <div className="p-3.5 bg-slate-50 dark:bg-neutral-900/60 rounded-2xl border border-slate-200 dark:border-neutral-800 space-y-2.5 text-xs">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
@@ -323,11 +348,21 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
         </div>
       )}
 
-      {/* Error Banner */}
+      {/* Error Banner (Case G — Never masquerade as empty results) */}
       {error && (
-        <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-2xl flex items-center gap-3 text-rose-700 dark:text-rose-300 text-xs">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
+        <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-rose-700 dark:text-rose-300 text-xs">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span className="font-semibold">{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRetryToken((t) => t + 1)}
+            className="liquid-btn px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
         </div>
       )}
 
@@ -341,52 +376,104 @@ export const AccommodationPicker: React.FC<AccommodationPickerProps> = ({
         </div>
       )}
 
-      {/* Recommendations Cards Grid */}
-      {hasRequiredConstraints && !loading && data && data.recommendations.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {data.recommendations.map((item) => (
-            <AccommodationCard
-              key={item.accommodation.id}
-              item={item}
-              isSelected={selectedAccommodation?.accommodation.id === item.accommodation.id}
-              onSelect={handleSelect}
-              totalBudget={totalBudget}
-            />
-          ))}
+      {/* Case B / H Actionable Status Banner */}
+      {shouldFetchOvernight && !loading && data && data.result_status === 'INSUFFICIENT_BUDGET' && data.status_message && (
+        <div className="p-4 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2.5 text-xs text-amber-950 dark:text-amber-200">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-extrabold">Budget Warning — Showing Lowest-Cost &amp; Over-Budget Alternatives</div>
+              <p className="font-medium leading-relaxed">{data.status_message}</p>
+            </div>
+          </div>
+          {onAdjustBudget && data.suggested_revised_trip_budget && (
+            <div className="flex flex-wrap gap-2 pl-7">
+              <button
+                type="button"
+                onClick={() => onAdjustBudget(Math.round(data.suggested_revised_trip_budget!))}
+                className="liquid-btn px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-extrabold rounded-xl text-[11px] cursor-pointer"
+              >
+                Adjust Budget to {formatINR(data.suggested_revised_trip_budget)}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Empty State */}
-      {hasRequiredConstraints && !loading && data && data.recommendations.length === 0 && (
-        <div className="py-8 text-center text-xs text-slate-500 dark:text-neutral-400 space-y-2">
-          <p>
-            No accommodations found matching the{' '}
-            <strong className="text-slate-700 dark:text-neutral-200">
-              {selectedCategory === 'ultra_luxury'
-                ? 'Ultra-Luxury'
-                : selectedCategory === 'ultra_budget'
-                ? 'Ultra-Budget'
-                : selectedCategory === 'moderate'
-                ? 'Moderate / Mid-Range'
-                : 'selected'}
-            </strong>{' '}
-            category.
+      {/* Recommendations Cards Grid — separates affordable vs over-total-budget when applicable (Cases A & B) */}
+      {shouldFetchOvernight && !loading && data && data.recommendations.length > 0 && (() => {
+        const withinList = data.recommendations.filter((r) => r.is_within_total_budget !== false);
+        const overList = data.recommendations.filter((r) => r.is_within_total_budget === false);
+        const showSplit = totalBudget !== undefined && overList.length > 0 && withinList.length > 0;
+
+        return (
+          <div className="space-y-5">
+            {showSplit && (
+              <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Eligible Options Within Total Budget ({withinList.length})
+              </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(showSplit ? withinList : data.recommendations).map((item) => (
+                <AccommodationCard
+                  key={item.accommodation.id}
+                  item={item}
+                  isSelected={selectedAccommodation?.accommodation.id === item.accommodation.id}
+                  onSelect={handleSelect}
+                  totalBudget={totalBudget}
+                />
+              ))}
+            </div>
+            {showSplit && (
+              <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-neutral-800">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  Over Total Budget Alternatives ({overList.length})
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {overList.map((item) => (
+                    <AccommodationCard
+                      key={item.accommodation.id}
+                      item={item}
+                      isSelected={selectedAccommodation?.accommodation.id === item.accommodation.id}
+                      onSelect={handleSelect}
+                      totalBudget={totalBudget}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-[10px] text-slate-500 dark:text-neutral-400 text-center italic pt-1">
+              {data.availability_disclaimer || 'Estimated room requirement. Actual room availability and group booking eligibility must be confirmed with the property.'}
+            </p>
+          </div>
+        );
+      })()}
+
+      {/* Empty State (Cases C & D) */}
+      {shouldFetchOvernight && !loading && data && data.recommendations.length === 0 && (
+        <div className="py-8 px-4 text-center text-xs text-slate-600 dark:text-neutral-400 space-y-2.5 bg-slate-50/70 dark:bg-neutral-900/50 rounded-2xl border border-slate-200 dark:border-neutral-800">
+          <p className="font-bold text-slate-800 dark:text-neutral-200">
+            {data.result_status === 'NO_INVENTORY'
+              ? `Accommodation data is currently unavailable for ${data.destination_name}.`
+              : 'No verified properties are currently available in this category for the selected destination.'}
           </p>
-          {data.category_data_status && (
+          {(data.status_message || data.category_data_status) && (
             <p className="text-blue-700 dark:text-blue-300 max-w-md mx-auto font-medium">
-              {data.category_data_status}
+              {data.status_message || data.category_data_status}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedCategory('all');
-              setSelectedType('All');
-            }}
-            className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
-          >
-            Reset Filters
-          </button>
+          {data.result_status !== 'NO_INVENTORY' && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('all');
+                setSelectedType('All');
+              }}
+              className="liquid-btn px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer"
+            >
+              View Other Categories (All Stays)
+            </button>
+          )}
         </div>
       )}
     </div>

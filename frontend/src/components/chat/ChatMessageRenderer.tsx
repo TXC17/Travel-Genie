@@ -319,22 +319,22 @@ function parseItineraryContent(raw: string): ParsedItinerary {
       continue;
     }
 
-    // Check for Stat lines
+    // Check for Stat lines (Unicode-safe surrogate-pair stripping prevents broken replacement glyphs)
     if (line.includes('Sightseeing Visits') || line.includes('sightseeing visits')) {
       result.header = true;
-      result.stats.push({ icon: '🎯', text: line.replace(/[#*•]/g, '').trim() });
+      result.stats.push({ icon: '🎯', text: line.replace(/^(?:🎯|[\s#*•])+/u, '').replace(/[#*•]/g, '').trim() });
       continue;
     }
     if (line.includes('Transit') || line.includes('road transit') || line.includes('Road Travel')) {
-      result.stats.push({ icon: '🚗', text: line.replace(/[#*•]/g, '').trim() });
+      result.stats.push({ icon: '🚗', text: line.replace(/^(?:🚗|[\s#*•])+/u, '').replace(/[#*•]/g, '').trim() });
       continue;
     }
     if (line.includes('distance reduction') || line.includes('Distance Reduction') || line.includes('Optimization')) {
-      result.stats.push({ icon: '⚡', text: line.replace(/[#*•]/g, '').trim() });
+      result.stats.push({ icon: '⚡', text: line.replace(/^(?:⚡|[\s#*•])+/u, '').replace(/[#*•]/g, '').trim() });
       continue;
     }
-    if (line.includes('Estimated Trip Cost') || line.includes('Total Estimated Trip Cost')) {
-      result.stats.push({ icon: '💰', text: line.replace(/[#*•]/g, '').trim() });
+    if (line.includes('Estimated Trip Cost') || line.includes('Total Estimated Trip Cost') || line.includes('Estimated Sightseeing & Local Transit Cost')) {
+      result.stats.push({ icon: '💰', text: line.replace(/^(?:💰|[\s#*•])+/u, '').replace(/[#*•]/g, '').trim() });
       continue;
     }
 

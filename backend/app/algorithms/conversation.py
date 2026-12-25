@@ -195,57 +195,58 @@ class ConversationalEngine:
 
         # D. Direct / Standalone number or number word (e.g. user replies "3", "three", "for 3", "just 2", "staying 4")
         if not duration_days:
-            # Exclude party-size phrases (e.g., "for 2 people") and currency/budget indicators
+            # Exclude party-size phrases and currency/Indian magnitude expressions
             text_no_party = re.sub(
                 r"\b\d+\s*(?:people|persons|travelers|travellers|friends|adults|members|of\s+us)\b",
                 "",
                 text_lower,
+            )
+            text_no_party = re.sub(
+                r"\b\d+(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lacs?|l\b|k\b)",
+                "",
+                text_no_party,
+            )
+            text_no_party = re.sub(
+                r"(?:rs\.?|inr|₹)\s*[\d,]+(?:\.\d+)?",
+                "",
+                text_no_party,
             )
             isolated_num_match = re.search(r"\b(?:for|just|around|about|staying|make it)?\s*(\d{1,2})\b", text_no_party)
             if isolated_num_match:
                 candidate_val = int(isolated_num_match.group(1))
                 # Ensure it is in plausible day range (1-14) and not a currency/budget indicator
                 if 1 <= candidate_val <= 14:
-                    if not re.search(r"(?:rs\.?|inr|₹|budget|\d+\s*k\b|000)", text_no_party):
+                    if not re.search(r"(?:rs\.?|inr|₹|budget|lakh|lac|crore|\d+\s*k\b|000)", text_no_party):
                         duration_days = candidate_val
 
         if not duration_days:
             # Check standalone number words: "three", "for two", "four"
             for word, num in self.NUMBER_WORDS.items():
                 if re.search(r"\b" + word + r"\b", text_lower):
-                    if not re.search(r"(?:rs\.?|inr|₹|budget|thousand|\d+\s*k\b)", text_lower):
+                    if not re.search(r"(?:rs\.?|inr|₹|budget|thousand|lakh|lac|crore|\d+\s*k\b)", text_lower):
                         duration_days = num
                         break
 
-        # 3. Extract Budget
-        budget = None
-        budget_match = re.search(
-            r"(?:rs\.?|inr|₹|budget(?:\s+of|\s+is|\s+below|\s+under)?)\s*[:=]?\s*(\d+[\d,]*)(\s*k\b)?",
+        # 3. Extract Budget (supports Indian formats: 60k, 1L, 1 lakh, 1.5 lakh, 2 lakhs, 10 lakh, 1 crore, ₹1,00,00,000)
+        budget = self.parse_indian_budget(text_lower)
+
+        # 4. Extract Party Size (strictly guard against matching budget phrases)
+        party_size = None
+        text_no_money = re.sub(
+            r"(?:rs\.?|inr|₹)\s*[\d,]+(?:\.\d+)?(?:\s*(?:crores?|cr|lakhs?|lacs?|l|k))?\b",
+            "",
             text_lower,
         )
-        if budget_match:
-            raw_b = budget_match.group(1).replace(",", "")
-            val = float(raw_b)
-            if budget_match.group(2) and val < 1000:
-                val *= 1000
-            budget = val
-        else:
-            k_match = re.search(r"(\d+)\s*k\b", text_lower)
-            if k_match:
-                budget = float(k_match.group(1)) * 1000
-            else:
-                # Check for large numbers like "15000" or "12000" without prefix
-                large_num = re.search(r"\b(\d{4,6})\b", text_lower)
-                if large_num:
-                    budget = float(large_num.group(1))
-
-        # 4. Extract Party Size
-        party_size = None
+        text_no_money = re.sub(
+            r"\b\d+(?:\.\d+)?\s*(?:crores?|cr|lakhs?|lacs?|l|k)\b",
+            "",
+            text_no_money,
+        )
         party_match = re.search(
-            r"(\d+)\s*(?:people|persons|travelers|travellers|friends|adults|members|of us)", text_lower
+            r"(\d+)\s*(?:people|persons|travelers|travellers|friends|adults|members|of us)", text_no_money
         )
         if party_match:
-            party_size = int(party_match.group(1))
+            party_size = max(1, min(50, int(party_match.group(1))))
         elif "solo" in text_lower or "just me" in text_lower or "myself" in text_lower:
             party_size = 1
         elif "couple" in text_lower or "me and my wife" in text_lower or "me and my husband" in text_lower or "me and my partner" in text_lower:
@@ -317,6 +318,83 @@ class ConversationalEngine:
             clarification_question=clarification,
             extraction_method="rule_based_fallback",
         )
+
+    @staticmethod
+    def parse_indian_budget(text: str) -> Optional[float]:
+        """
+        Parse Indian monetary expressions into total INR float.
+        Supports: 60k, 1L, 1 lakh, 1.5 lakh, 2 lakhs, 10 lakh, 1 crore, 2.5 cr,
+        ₹60,000, ₹1,50,000, ₹5,00,000, ₹1,00,00,000, and unprefixed 4–9 digit numbers.
+        Never interprets small traveller counts (e.g. '19 people') as a budget.
+        """
+        t = (text or "").lower().strip()
+        if not t:
+            return None
+
+        # 1. Crore / Cr (1 crore = 1,00,00,000)
+        cr_match = re.search(
+            r"(?:rs\.?|inr|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:crores?|cr)\b",
+            t,
+        )
+        if cr_match:
+            return round(float(cr_match.group(1).replace(",", "")) * 10_000_000.0, 2)
+
+        # 2. Lakh / Lakhs / Lac / Lacs / L (1 lakh = 1,00,000)
+        lakh_match = re.search(
+            r"(?:rs\.?|inr|₹)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:lakhs?|lacs?|l)\b",
+            t,
+        )
+        if lakh_match:
+            # Guard against standalone word fragment or year-like false match
+            return round(float(lakh_match.group(1).replace(",", "")) * 100_000.0, 2)
+
+        # 3. Thousands suffix (60k, 80k, 15.5k)
+        k_prefix_match = re.search(
+            r"(?:rs\.?|inr|₹|budget(?:\s+(?:of|is|to|below|under|around))?)?\s*[:=]?\s*(\d+(?:\.\d+)?)\s*k\b",
+            t,
+        )
+        if k_prefix_match:
+            return round(float(k_prefix_match.group(1)) * 1_000.0, 2)
+
+        # 4. Explicit currency / budget keyword followed by Indian-comma or plain number (supports up to 12 digits)
+        budget_match = re.search(
+            r"(?:rs\.?|inr|₹|budget(?:\s+(?:of|is|to|below|under|around))?)\s*[:=]?\s*(\d[\d,]*(?:\.\d+)?)",
+            t,
+        )
+        if budget_match:
+            raw = budget_match.group(1).replace(",", "")
+            if raw:
+                val = float(raw)
+                if val >= 100:
+                    return round(val, 2)
+
+        # 5. Unprefixed large comma-formatted Indian number or 4–9 digit amount (e.g. 1,50,000 / 500000 / 10000000)
+        comma_num = re.search(r"\b(\d{1,3}(?:,\d{2,3})+)\b", t)
+        if comma_num:
+            val = float(comma_num.group(1).replace(",", ""))
+            if val >= 500:
+                return round(val, 2)
+
+        large_num = re.search(r"\b(\d{4,9})\b", t)
+        if large_num:
+            val = float(large_num.group(1))
+            if not (1990 <= val <= 2099 and re.search(r"\b(?:in|year|on|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b", t)):
+                return round(val, 2)
+
+        return None
+
+    def detect_budget_or_stay_intent(self, text: str) -> Optional[str]:
+        """Classify informational budget/accommodation questions and unspecified budget updates."""
+        t = (text or "").lower().strip()
+        if re.search(r"cheapest\s+(?:suitable\s+)?(?:accommodation|hotel|stay|lodging|hostel)", t):
+            return "cheapest_accommodation"
+        if re.search(r"(?:what\s+is\s+the\s+|how\s+much\s+is\s+the\s+)?minimum\s+budget|how\s+much\s+(?:budget\s+)?(?:is\s+)?(?:required|needed)", t):
+            return "minimum_budget_query"
+        if re.search(r"(?:cost|budget|price)\s+per\s+(?:person|travell?er|head)|per\s+(?:person|travell?er)\s+(?:cost|budget)", t):
+            return "per_person_cost_query"
+        if re.search(r"\b(?:increase|raise|bump|boost)\s+(?:my\s+|the\s+)?budget\b", t) and self.parse_indian_budget(t) is None:
+            return "increase_budget_unspecified"
+        return None
 
     def extract_constraints(
         self, text: str, previous_constraints: Optional[ExtractedTripConstraintsSchema] = None

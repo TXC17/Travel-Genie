@@ -8,6 +8,7 @@ from typing import Optional, List, Dict, Any
 from app.schemas.destination import DestinationResponse
 from app.schemas.accommodation import AccommodationResponse
 from app.schemas.attraction import AttractionResponse
+from app.core.money import MAX_SAFE_BUDGET_INR, MIN_TRIP_BUDGET_INR, validate_budget_amount
 
 
 class TripPreferenceSchema(BaseModel):
@@ -51,9 +52,14 @@ class TripCreateRequest(BaseModel):
     start_date: str = Field(..., description="Trip start date (YYYY-MM-DD)")
     end_date: str = Field(..., description="Trip end date (YYYY-MM-DD)")
     party_size: int = Field(default=1, ge=1, le=50, description="Number of travelers")
-    total_budget: float = Field(..., ge=500.0, description="Total budget in INR")
+    total_budget: float = Field(..., ge=MIN_TRIP_BUDGET_INR, le=MAX_SAFE_BUDGET_INR, description="Total group budget in INR")
     selected_accommodation_id: Optional[str] = Field(None, description="Optional selected accommodation ID")
     preferences: TripPreferenceSchema = Field(default_factory=TripPreferenceSchema)
+
+    @field_validator("total_budget", mode="before")
+    @classmethod
+    def validate_total_budget(cls, v):
+        return validate_budget_amount(v, min_value=MIN_TRIP_BUDGET_INR, allow_none=False, field_name="total_budget")
 
     @field_validator("start_date", "end_date")
     @classmethod
@@ -68,11 +74,16 @@ class TripCreateRequest(BaseModel):
 class TripUpdateRequest(BaseModel):
     title: Optional[str] = None
     party_size: Optional[int] = Field(None, ge=1, le=50)
-    total_budget: Optional[float] = Field(None, ge=500.0)
+    total_budget: Optional[float] = Field(None, ge=MIN_TRIP_BUDGET_INR, le=MAX_SAFE_BUDGET_INR)
     start_date: Optional[str] = None
     end_date: Optional[str] = None
     selected_accommodation_id: Optional[str] = Field(None, description="Optional selected accommodation ID to associate or null to remove")
     preferences: Optional[TripPreferenceSchema] = None
+
+    @field_validator("total_budget", mode="before")
+    @classmethod
+    def validate_total_budget(cls, v):
+        return validate_budget_amount(v, min_value=MIN_TRIP_BUDGET_INR, allow_none=True, field_name="total_budget")
 
 
 class TripResponse(BaseModel):

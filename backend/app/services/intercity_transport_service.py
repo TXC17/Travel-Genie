@@ -293,6 +293,7 @@ class IntercityTransportService:
 
         # Evaluate all 6 modes
         evaluated_options: List[IntercityOptionSchema] = []
+        trip_type = getattr(request, "trip_type", "one_way") or "one_way"
 
         for mode_key in ["car", "bike", "bus", "train", "flight", "boat"]:
             opt = self._evaluate_mode(
@@ -311,6 +312,7 @@ class IntercityTransportService:
                 boat_available=boat_available,
                 boat_notes=boat_notes,
                 route_provenance=route_provenance,
+                trip_type=trip_type,
             )
             evaluated_options.append(opt)
 
@@ -342,6 +344,7 @@ class IntercityTransportService:
             destination_id=dest_id,
             party_size=request.party_size,
             budget=request.budget,
+            trip_type=trip_type,
             fastest_mode=fastest_mode,
             cheapest_mode=cheapest_mode,
             best_ranked_mode=best_ranked,
@@ -367,10 +370,12 @@ class IntercityTransportService:
         boat_available: bool,
         boat_notes: Optional[str],
         route_provenance: Dict[str, Any],
+        trip_type: str = "one_way",
     ) -> IntercityOptionSchema:
         """Evaluate a single transportation mode against route parameters."""
         rate_meta = self.rates.get(mode_key, {})
         status = VerificationStatusEnum.VERIFIED if is_verified else VerificationStatusEnum.ESTIMATED
+        direction_mult = 2.0 if trip_type == "round_trip" else 1.0
 
         # Road-mode island/unavailable guard (car, bike, bus)
         if mode_key in ("car", "bike", "bus") and (not road_available or road_dist is None):
@@ -404,7 +409,8 @@ class IntercityTransportService:
             max_pax = rate_meta.get("max_passengers_per_vehicle", 4)
 
             vehicles_needed = max(1, math.ceil(party_size / max_pax))
-            total_cost = round(((base + road_dist * (per_km + toll)) * vehicles_needed), 2)
+            one_way_total = round(((base + road_dist * (per_km + toll)) * vehicles_needed), 2)
+            total_cost = round(one_way_total * direction_mult, 2)
             cost_per_person = round(total_cost / party_size, 2)
             # Duration with rest stop heuristic: 30 min break per 200 km
             rest_stops = math.floor(road_dist / 200.0) * 0.5
@@ -412,7 +418,7 @@ class IntercityTransportService:
 
             group_score = 1.0 if party_size <= 4 else (0.85 if party_size <= 8 else 0.70)
             group_label = "Optimal" if party_size <= 4 else ("Good" if party_size <= 8 else "Moderate")
-            notes = f"Requires {vehicles_needed} standard vehicle{'s' if vehicles_needed > 1 else ''} for {party_size} traveler{'s' if party_size > 1 else ''}."
+            notes = f"Requires {vehicles_needed} standard vehicle{'s' if vehicles_needed > 1 else ''} for {party_size} traveler{'s' if party_size > 1 else ''}" + (" (round-trip fare)." if trip_type == "round_trip" else " (one-way fare).")
 
             return IntercityOptionSchema(
                 transport_mode=TransportModeEnum.CAR,
@@ -429,6 +435,10 @@ class IntercityTransportService:
                 group_suitability_score=group_score,
                 group_suitability_label=group_label,
                 group_suitability_notes=notes,
+                vehicles_needed=vehicles_needed,
+                billing_type="per_vehicle",
+                trip_type=trip_type,
+                one_way_total_cost=one_way_total,
                 score=0.0,
                 rank=1,
                 recommendation_reason="",
@@ -466,7 +476,8 @@ class IntercityTransportService:
                 )
 
             bikes_needed = max(1, math.ceil(party_size / 2))
-            total_cost = round(((base + road_dist * per_km) * bikes_needed), 2)
+            one_way_total = round(((base + road_dist * per_km) * bikes_needed), 2)
+            total_cost = round(one_way_total * direction_mult, 2)
             cost_per_person = round(total_cost / party_size, 2)
             rest_stops = math.floor(road_dist / 120.0) * 0.4
             duration = round((road_dist / speed) + rest_stops, 1)
@@ -490,6 +501,10 @@ class IntercityTransportService:
                 group_suitability_score=group_score,
                 group_suitability_label=group_label,
                 group_suitability_notes=notes,
+                vehicles_needed=bikes_needed,
+                billing_type="per_vehicle",
+                trip_type=trip_type,
+                one_way_total_cost=one_way_total,
                 score=0.0,
                 rank=1,
                 recommendation_reason="",
@@ -505,7 +520,9 @@ class IntercityTransportService:
             per_km_pax = rate_meta.get("per_km_per_person_rate", 1.85)
             base_pax = rate_meta.get("base_fare_per_person", 120.0)
 
-            cost_per_person = round(base_pax + road_dist * per_km_pax, 2)
+            one_way_pp = round(base_pax + road_dist * per_km_pax, 2)
+            cost_per_person = round(one_way_pp * direction_mult, 2)
+            one_way_total = round(one_way_pp * party_size, 2)
             total_cost = round(cost_per_person * party_size, 2)
             duration = round((road_dist / speed) + 0.5, 1)
 
@@ -524,6 +541,10 @@ class IntercityTransportService:
                 group_suitability_score=0.90,
                 group_suitability_label="High",
                 group_suitability_notes=f"Readily accommodates {party_size} traveler{'s' if party_size > 1 else ''} with per-seat ticketing.",
+                vehicles_needed=max(1, math.ceil(party_size / int(rate_meta.get("max_passengers", 45)))),
+                billing_type="per_person",
+                trip_type=trip_type,
+                one_way_total_cost=one_way_total,
                 score=0.0,
                 rank=1,
                 recommendation_reason="",
@@ -559,7 +580,9 @@ class IntercityTransportService:
             per_km_pax = rate_meta.get("per_km_per_person_rate", 1.25)
             base_pax = rate_meta.get("base_fare_per_person", 90.0)
 
-            cost_per_person = round(base_pax + rail_dist * per_km_pax, 2)
+            one_way_pp = round(base_pax + rail_dist * per_km_pax, 2)
+            cost_per_person = round(one_way_pp * direction_mult, 2)
+            one_way_total = round(one_way_pp * party_size, 2)
             total_cost = round(cost_per_person * party_size, 2)
             duration = round((rail_dist / speed) + 0.5, 1)
 
@@ -578,6 +601,9 @@ class IntercityTransportService:
                 group_suitability_score=0.95,
                 group_suitability_label="Excellent",
                 group_suitability_notes=f"Spacious sleeper berths and shared seating ideal for groups of {party_size}.",
+                billing_type="per_person",
+                trip_type=trip_type,
+                one_way_total_cost=one_way_total,
                 score=0.0,
                 rank=1,
                 recommendation_reason="",
@@ -620,7 +646,9 @@ class IntercityTransportService:
             base_pax = rate_meta.get("base_fare_per_person", 2400.0)
             buffer = rate_meta.get("airport_buffer_hours", 3.0)
 
-            cost_per_person = round(base_pax + air_dist * per_km_pax, 2)
+            one_way_pp = round(base_pax + air_dist * per_km_pax, 2)
+            cost_per_person = round(one_way_pp * direction_mult, 2)
+            one_way_total = round(one_way_pp * party_size, 2)
             total_cost = round(cost_per_person * party_size, 2)
             duration = round((air_dist / speed) + buffer, 1)
 
@@ -643,6 +671,9 @@ class IntercityTransportService:
                 group_suitability_score=group_score,
                 group_suitability_label=group_label,
                 group_suitability_notes=notes,
+                billing_type="per_person",
+                trip_type=trip_type,
+                one_way_total_cost=one_way_total,
                 score=0.0,
                 rank=1,
                 recommendation_reason="",
@@ -683,7 +714,9 @@ class IntercityTransportService:
             base_pax = rate_meta.get("base_fare_per_person", 350.0)
 
             sea_dist = road_dist if road_dist is not None else (round(air_dist * 1.15, 1) if air_dist else 500.0)
-            cost_per_person = round(base_pax + sea_dist * per_km_pax, 2)
+            one_way_pp = round(base_pax + sea_dist * per_km_pax, 2)
+            cost_per_person = round(one_way_pp * direction_mult, 2)
+            one_way_total = round(one_way_pp * party_size, 2)
             total_cost = round(cost_per_person * party_size, 2)
             duration = round((sea_dist / speed) + 1.0, 1)
 
@@ -702,6 +735,9 @@ class IntercityTransportService:
                 group_suitability_score=0.80,
                 group_suitability_label="Moderate",
                 group_suitability_notes=f"Subject to seasonal ferry operating schedules for group of {party_size}.",
+                billing_type="per_person",
+                trip_type=trip_type,
+                one_way_total_cost=one_way_total,
                 score=0.0,
                 rank=1,
                 recommendation_reason="",

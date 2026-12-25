@@ -83,7 +83,7 @@ export const DayScheduleCard: React.FC<DayScheduleCardProps> = ({ day }) => {
           )}
 
           <span className="liquid-btn px-3 py-1 bg-slate-100 dark:bg-neutral-900 text-slate-700 dark:text-neutral-300 text-xs font-semibold rounded-full border border-transparent dark:border-neutral-800">
-            {isLeisure ? 'Self-Paced' : `${day.attraction_count} Stops`}
+            {isLeisure ? 'Self-Paced' : `${day.attraction_count} ${day.attraction_count === 1 ? 'Stop' : 'Stops'}`}
           </span>
           <span
             className="liquid-btn px-3 py-1 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-700 dark:text-amber-300 text-xs font-semibold rounded-full"

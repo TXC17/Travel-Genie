@@ -161,6 +161,8 @@ class ChatService:
                 trip.party_size = constraints.party_size
             if constraints.destination_id is not None and constraints.destination_id != trip.destination_id:
                 trip.destination_id = constraints.destination_id
+                # AUDIT / Safety: Clear incompatible hotel selection when destination changes
+                trip.selected_accommodation_id = None
 
             # Synchronize title if standard title format or duration/destination changed
             trip.title = f"{dest_name} {duration_val}-Day Trip"
@@ -412,6 +414,126 @@ class ChatService:
             request.content, previous_constraints=prev_constraints
         )
 
+        # 4b. Handle deterministic informational budget/accommodation queries without overwriting trip state
+        special_intent = self.conversation_engine.detect_budget_or_stay_intent(request.content)
+        if special_intent and (current_constraints.destination_id or (prev_constraints and prev_constraints.destination_id)):
+            from datetime import date, timedelta
+            from app.core.money import format_inr, calculate_nights, calculate_checkout_date_for_nights
+            from app.schemas.budget import BudgetEstimateRequest
+            from app.schemas.accommodation import AccommodationRecommendationRequest
+            from app.services.budget_estimation_service import BudgetEstimationService
+            from app.services.accommodation_service import AccommodationService
+
+            q_dest = current_constraints.destination_id or prev_constraints.destination_id
+            q_days = current_constraints.duration_days or (prev_constraints.duration_days if prev_constraints else 3) or 3
+            q_party = current_constraints.party_size or (prev_constraints.party_size if prev_constraints else 1) or 1
+            q_budget = current_constraints.total_budget or (prev_constraints.total_budget if prev_constraints else None)
+            q_start = current_constraints.start_date or (prev_constraints.start_date if prev_constraints else "2026-11-01") or "2026-11-01"
+            existing_t = db.query(Trip).filter(Trip.id == session.trip_id).first() if session.trip_id else None
+            q_acc_id = existing_t.selected_accommodation_id if (existing_t and existing_t.destination_id == q_dest) else None
+
+            budget_svc = BudgetEstimationService()
+            est = budget_svc.estimate_budget(
+                db=db,
+                request=BudgetEstimateRequest(
+                    destination_id=q_dest,
+                    party_size=q_party,
+                    duration_days=q_days,
+                    selected_total_budget=q_budget,
+                    start_date=q_start,
+                    selected_accommodation_id=q_acc_id,
+                    preferred_transport=current_constraints.preferred_transport or "auto",
+                    trip_id=session.trip_id if existing_t else None,
+                ),
+            )
+
+            reply_text = None
+            if special_intent == "minimum_budget_query":
+                min_b = est.minimum_estimated_budget
+                rec_b = est.recommended_budget
+                prem_b = est.premium_estimated_budget
+                if min_b is not None:
+                    reply_text = (
+                        f"💰 **Estimated Budget for {est.destination_name}** ({q_party} traveller{'s' if q_party > 1 else ''}, {q_days} day{'s' if q_days > 1 else ''}, {est.nights} night{'s' if est.nights != 1 else ''}):\n"
+                        f"• **Minimum Estimated**: {format_inr(min_b)} (~{format_inr(min_b / q_party)}/person)\n"
+                        f"• **Recommended**: {format_inr(rec_b or min_b)} (~{format_inr((rec_b or min_b) / q_party)}/person)\n"
+                        f"• **Premium**: {format_inr(prem_b or rec_b or min_b)} (~{format_inr((prem_b or rec_b or min_b) / q_party)}/person)\n\n"
+                        f"*Note: {'Partial estimate — ' + ', '.join(est.missing_cost_components).replace('_', ' ') + ' excluded/unverified.' if est.missing_cost_components else 'All core categories included.'} "
+                        "Meals & incidentals are Tier 2 benchmark assumptions.*"
+                    )
+                else:
+                    reply_text = f"Accommodation pricing data is unavailable for {est.destination_name}, so a complete minimum budget cannot be verified."
+            elif special_intent == "per_person_cost_query":
+                ref_budget = q_budget if q_budget is not None else est.recommended_budget
+                if ref_budget is not None:
+                    pp = ref_budget / q_party
+                    pp_day = pp / q_days
+                    reply_text = (
+                        f"🧮 **Per-Person Breakdown for {est.destination_name}** ({q_party} traveller{'s' if q_party > 1 else ''}, {q_days} day{'s' if q_days > 1 else ''}):\n"
+                        f"• **Total Group Budget**: {format_inr(ref_budget)}\n"
+                        f"• **Per Traveller**: {format_inr(pp)}\n"
+                        f"• **Per Traveller Per Day**: {format_inr(pp_day)}\n"
+                        f"• **Estimated Total Expenditure**: {format_inr(est.estimated_total_expenditure or 0)} ({est.estimate_completeness.replace('_', ' ')})\n"
+                        + (f"• **Remaining / Shortfall**: {format_inr(est.remaining_budget)} left" if (est.remaining_budget or 0) >= 0 else f"• **Shortfall**: Needs an additional {format_inr(est.budget_shortfall or 0)}")
+                    )
+            elif special_intent == "cheapest_accommodation":
+                if est.nights == 0:
+                    reply_text = f"No overnight accommodation is normally required for this 1-day {est.destination_name} itinerary."
+                else:
+                    checkout = calculate_checkout_date_for_nights(q_start, est.nights)
+                    acc_res = AccommodationService.get_recommendations(
+                        db=db,
+                        request=AccommodationRecommendationRequest(
+                            destination_id=q_dest,
+                            check_in_date=q_start,
+                            check_out_date=checkout,
+                            party_size=q_party,
+                            total_budget=q_budget,
+                        ),
+                    )
+                    low = acc_res.lowest_cost_option
+                    if low:
+                        reply_text = (
+                            f"🏨 **Cheapest Suitable Stay in {est.destination_name}** ({q_party} traveller{'s' if q_party > 1 else ''}, {est.nights} night{'s' if est.nights != 1 else ''}):\n"
+                            f"• **{low.accommodation.name}** ({low.category})\n"
+                            f"• **Requirement**: {low.rooms_needed} {low.pricing_unit}{'s' if low.rooms_needed != 1 else ''} × {format_inr(low.price_per_night)}/night × {low.nights} night{'s' if low.nights != 1 else ''}\n"
+                            f"• **Total Estimated Stay Cost**: {format_inr(low.total_cost)} ({format_inr(low.stay_cost_per_traveler or 0)}/traveller)\n"
+                            + (f"• **Budget Status**: {'Within budget' if low.is_within_total_budget else f'Exceeds total budget by {format_inr(low.budget_shortfall or 0)}'}\n" if q_budget is not None else "")
+                            + f"\n*{acc_res.availability_disclaimer}*"
+                        )
+                    else:
+                        reply_text = acc_res.status_message or f"No accommodation inventory is available for {est.destination_name}."
+            elif special_intent == "increase_budget_unspecified":
+                suggested = est.recommended_budget or est.minimum_estimated_budget
+                if suggested is not None:
+                    reply_text = (
+                        f"You didn't specify a target budget amount. For **{q_party} traveller{'s' if q_party > 1 else ''}** across **{q_days} day{'s' if q_days > 1 else ''}** in **{est.destination_name}**, "
+                        f"the estimated **Minimum** is **{format_inr(est.minimum_estimated_budget or suggested)}** and **Recommended** is **{format_inr(suggested)}**.\n\n"
+                        f"Reply with an amount (for example: *\"Increase my budget to {format_inr(suggested)}\"* or *\"Increase my budget to 2 lakhs\"*) and I will update your itinerary."
+                    )
+
+            if reply_text:
+                merged_for_save = prev_constraints if prev_constraints else current_constraints
+                assistant_msg = ChatMessage(
+                    session_id=session.id,
+                    sender="assistant",
+                    content=reply_text,
+                    extracted_constraints=merged_for_save.model_dump(),
+                )
+                db.add(assistant_msg)
+                db.commit()
+                db.refresh(assistant_msg)
+                return SendMessageResponse(
+                    session_id=session.id,
+                    message_id=assistant_msg.id,
+                    sender="assistant",
+                    content=reply_text,
+                    extracted_constraints=merged_for_save,
+                    itinerary=None,
+                    is_clarification=True,
+                    clarification_question=reply_text,
+                )
+
         user_msg.extracted_constraints = current_constraints.model_dump()
         db.add(user_msg)
         db.commit()
@@ -450,12 +572,17 @@ class ChatService:
         budget = current_constraints.total_budget or 15000.0
         party_size = current_constraints.party_size or 1
         start_date = current_constraints.start_date or "2026-11-01"
+        current_constraints.start_date = start_date
 
-        # Check if an existing trip in this session has selected an accommodation
+        # Check if an existing trip in this session has selected an accommodation (only reuse if same destination!)
         existing_trip = None
         if session.trip_id:
             existing_trip = db.query(Trip).filter(Trip.id == session.trip_id).first()
-        selected_acc_id = existing_trip.selected_accommodation_id if existing_trip else None
+        selected_acc_id = (
+            existing_trip.selected_accommodation_id
+            if (existing_trip and existing_trip.destination_id == dest_id)
+            else None
+        )
 
         optimized_itinerary, _ = self.pipeline_service.optimize_itinerary_plan(
             db=db,

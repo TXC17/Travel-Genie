@@ -4,10 +4,11 @@ Defines waypoint visit schedules, travel legs, optimization savings metrics,
 and deferred attraction records with explicit provenance and feasibility metadata.
 """
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import List, Optional, Dict, Any
 from app.schemas.attraction import AttractionResponse
 from app.schemas.clustering import ClusterDaySchema
+from app.core.money import MAX_SAFE_BUDGET_INR, MIN_TRIP_BUDGET_INR, validate_budget_amount
 
 
 class RouteEndpointSchema(BaseModel):
@@ -37,6 +38,10 @@ class RouteLegSchema(BaseModel):
     to_type: str = Field(default="attraction", description="accommodation or attraction")
     provenance_method: str = "haversine_with_road_winding_factor"
     provenance_classification: str = "computed_estimate"
+    vehicles_needed: int = 1
+    passengers_per_vehicle: Optional[int] = None
+    billing_type: str = "per_vehicle"
+    unit_cost: Optional[float] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -170,7 +175,7 @@ class MultiDayTripOptimizationRequest(BaseModel):
     preferred_transport: str = Field(default="auto")
     pace: str = Field(default="Moderate")
     day_start_time: str = Field(default="09:00")
-    total_budget: float = Field(default=15000.0, ge=500.0)
+    total_budget: float = Field(default=15000.0, ge=MIN_TRIP_BUDGET_INR, le=MAX_SAFE_BUDGET_INR)
     party_size: int = Field(default=1, ge=1, le=50)
     accommodation: Optional[RouteEndpointSchema] = Field(
         default=None,
@@ -181,6 +186,11 @@ class MultiDayTripOptimizationRequest(BaseModel):
         description="Whether daily route returns to lodging at day end",
     )
     mcdm_scores_map: Optional[Dict[str, float]] = Field(default=None)
+
+    @field_validator("total_budget", mode="before")
+    @classmethod
+    def validate_total_budget(cls, v):
+        return validate_budget_amount(v, min_value=MIN_TRIP_BUDGET_INR, allow_none=False, field_name="total_budget")
 
     model_config = ConfigDict(from_attributes=True)
 

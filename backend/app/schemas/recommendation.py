@@ -2,9 +2,10 @@
 Recommendation and MCDM Scoring Pydantic Schemas.
 """
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from typing import List, Dict, Optional, Any
 from app.schemas.attraction import AttractionResponse
+from app.core.money import MAX_SAFE_BUDGET_INR, MIN_TRIP_BUDGET_INR, validate_budget_amount
 
 
 class MCDMWeightsSchema(BaseModel):
@@ -41,10 +42,15 @@ class RecommendationRequest(BaseModel):
     destination_id: str
     travel_month: int = Field(..., ge=1, le=12, description="Month of travel (1-12)")
     interests: List[str] = Field(default=["nature", "heritage"])
-    total_budget: float = Field(default=15000.0, ge=500.0)
+    total_budget: float = Field(default=15000.0, ge=MIN_TRIP_BUDGET_INR, le=MAX_SAFE_BUDGET_INR)
     number_of_days: int = Field(default=3, ge=1, le=14)
     party_size: int = Field(default=1, ge=1, le=50)
     custom_weights: Optional[MCDMWeightsSchema] = None
+
+    @field_validator("total_budget", mode="before")
+    @classmethod
+    def validate_total_budget(cls, v):
+        return validate_budget_amount(v, min_value=MIN_TRIP_BUDGET_INR, allow_none=False, field_name="total_budget")
 
 
 class DestinationSeasonalComparisonItem(BaseModel):

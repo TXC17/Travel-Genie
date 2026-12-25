@@ -6,8 +6,10 @@ import { recommendationService } from '../services/recommendationService';
 import { tripService } from '../services/tripService';
 import { IntercityTransportCard } from '../components/transport/IntercityTransportCard';
 import { AccommodationPicker } from '../components/accommodation/AccommodationPicker';
+import { DynamicBudgetPlanner } from '../components/budget/DynamicBudgetPlanner';
 import { AuthModal } from '../components/auth/AuthModal';
 import { Destination, ScoredAttraction, AccommodationRecommendationItem } from '../types';
+import { MIN_TRIP_BUDGET_INR, formatINR } from '../utils/currency';
 import {
   Compass,
   Calendar,
@@ -81,11 +83,12 @@ const INTEREST_META: Record<string, { label: string; emoji: string }> = {
 };
 
 const TRANSPORT_META = [
-  { id: 'auto', label: 'Auto Rickshaw', emoji: '🛺', cost: '₹15/km (Base ₹30)', desc: 'Best for local intra-city transit' },
-  { id: 'car', label: 'Taxi / Cab', emoji: '🚕', cost: '₹22/km (Base ₹100)', desc: 'Comfortable air-conditioned ride' },
-  { id: 'rental', label: 'Self-Drive Rental', emoji: '🚗', cost: '₹12/km (Base ₹400)', desc: 'Flexible self-paced driving' },
-  { id: 'walking', label: 'Walking / Foot', emoji: '🚶‍♂️', cost: '₹0/km', desc: 'Short-range eco exploration' },
-  { id: 'public', label: 'Public Transit', emoji: '🚌', cost: '₹4/km', desc: 'Budget-friendly bus network' },
+  { id: 'auto', label: 'Auto Rickshaw', emoji: '🛺', cost: '₹15/km + ₹30 base (up to 3/auto)', desc: 'Best for local intra-city transit' },
+  { id: 'car', label: 'Private Car / Cab', emoji: '🚕', cost: '₹22/km + ₹100 base (up to 4/car)', desc: 'Comfortable air-conditioned ride' },
+  { id: 'taxi', label: 'Group Taxi / SUV', emoji: '🚐', cost: '₹22/km + ₹100 base (up to 6/taxi)', desc: 'Larger cab for families & groups' },
+  { id: 'rental', label: 'Self-Drive Rental', emoji: '🚗', cost: '₹12/km + ₹400 base (up to 5/car)', desc: 'Flexible self-paced driving' },
+  { id: 'walking', label: 'Walking / Foot', emoji: '🚶‍♂️', cost: '₹0/km (free)', desc: 'Short-range eco exploration' },
+  { id: 'public', label: 'Public Transit', emoji: '🚌', cost: '₹4/km + ₹10 base (per person)', desc: 'Budget-friendly bus network' },
 ];
 
 const MONTHS = [
@@ -133,6 +136,8 @@ export const TripPlannerPage: React.FC = () => {
   // Preview Recommendations State
   const [recommendations, setRecommendations] = useState<ScoredAttraction[]>([]);
   const [selectedAccommodation, setSelectedAccommodation] = useState<AccommodationRecommendationItem | null>(null);
+  const [originCity, setOriginCity] = useState<string>('Bengaluru');
+  const [intercityTripType, setIntercityTripType] = useState<'one_way' | 'round_trip'>('one_way');
 
   useEffect(() => {
     loadDestinations();
@@ -511,47 +516,45 @@ export const TripPlannerPage: React.FC = () => {
                   <input
                     type="number"
                     min={1}
-                    max={20}
+                    max={50}
                     value={partySize}
-                    onChange={(e) => setPartySize(Math.max(1, parseInt(e.target.value) || 1))}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      setPartySize(Number.isFinite(v) ? Math.min(50, Math.max(1, v)) : 1);
+                    }}
                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-500"
                   />
                   <span className="text-xs font-semibold text-slate-500 dark:text-neutral-400 shrink-0">
                     {partySize === 1 ? 'Solo Traveler' : `${partySize} Travelers`}
                   </span>
                 </div>
+                <p className="text-[10px] text-slate-400 dark:text-neutral-500 mt-1">
+                  Supports solo, couples, families &amp; large groups up to 50 travellers.
+                </p>
               </div>
 
-              {/* Total Budget */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider">
-                    💰 Total Budget
-                  </label>
-                  <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
-                    ₹{budget.toLocaleString()}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={2000}
-                  max={60000}
-                  step={1000}
-                  value={budget}
-                  onChange={(e) => setBudget(parseInt(e.target.value))}
-                  className="w-full accent-emerald-600 dark:accent-emerald-400 cursor-pointer h-2 bg-slate-200 dark:bg-neutral-800 rounded-lg"
-                />
-                <div className="flex justify-between text-[11px] text-slate-400 dark:text-neutral-500 font-semibold mt-1">
-                  <span>₹2,000 (Budget)</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                    ~₹{Math.round(budget / partySize / durationDays).toLocaleString()}/person/day
-                  </span>
-                  <span>₹60,000 (Luxury)</span>
-                </div>
-              </div>
+              {/* Dynamic Group-Based Budget Planner (replaces static ₹60,000 slider) */}
+              <DynamicBudgetPlanner
+                destinationId={selectedDestination}
+                partySize={partySize}
+                durationDays={durationDays}
+                budget={budget}
+                onBudgetChange={(val) => setBudget(Math.max(MIN_TRIP_BUDGET_INR, val))}
+                startDate={startDate}
+                travelMonth={travelMonth}
+                preferredTransport={transport}
+                interests={selectedInterests.length > 0 ? selectedInterests : ['heritage']}
+                selectedAccommodationId={selectedAccommodation?.accommodation.id}
+                originCity={originCity}
+                intercityTripType={intercityTripType}
+                onAdjustPreferences={() => {
+                  const el = document.getElementById('planner-preferences-anchor');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+              />
 
               {/* Travel Pace */}
-              <div>
+              <div id="planner-preferences-anchor">
                 <label className="block text-xs font-bold text-slate-700 dark:text-neutral-300 uppercase tracking-wider mb-2">
                   🏃 Sightseeing Pace
                 </label>
@@ -666,6 +669,10 @@ export const TripPlannerPage: React.FC = () => {
                 destinationId={selectedDestination}
                 partySize={partySize}
                 budget={budget}
+                initialOrigin={originCity}
+                onOriginChange={setOriginCity}
+                tripType={intercityTripType}
+                onTripTypeChange={setIntercityTripType}
               />
             </div>
 
@@ -679,6 +686,7 @@ export const TripPlannerPage: React.FC = () => {
                 durationDays={durationDays}
                 selectedAccommodation={selectedAccommodation}
                 onSelectAccommodation={setSelectedAccommodation}
+                onAdjustBudget={(suggested) => setBudget(Math.max(MIN_TRIP_BUDGET_INR, Math.round(suggested)))}
               />
             </div>
 
@@ -743,7 +751,7 @@ export const TripPlannerPage: React.FC = () => {
                       Selected Lodging: {selectedAccommodation.accommodation.name}
                     </span>
                     <p className="text-[11px] text-slate-500 dark:text-neutral-400 font-medium">
-                      {selectedAccommodation.rooms_needed} room(s) &bull; {selectedAccommodation.nights} night(s) &bull; ₹{selectedAccommodation.total_cost.toLocaleString()} lodging total (₹{selectedAccommodation.price_per_night.toLocaleString()}/night)
+                      {selectedAccommodation.rooms_needed} {selectedAccommodation.pricing_unit || 'room'}{(selectedAccommodation.rooms_needed > 1) ? 's' : ''} &bull; {selectedAccommodation.nights} night(s) &bull; {formatINR(selectedAccommodation.total_cost)} lodging total ({formatINR(selectedAccommodation.price_per_night)}/night)
                     </p>
                   </div>
                 </div>
