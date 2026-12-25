@@ -354,10 +354,12 @@ class ChatService:
             )
 
         if is_help:
+            dest_count = len(self.conversation_engine.KNOWN_DESTINATIONS)
             reply_text = (
-                "I am Travel Genie! 🧞‍♂️ I build mathematically optimal, time-feasible itineraries for "
-                "Hampi, Coorg, Dandeli, and Goa using Multi-Criteria Scoring (MCDM), Spatial K-Means clustering, and Google OR-Tools.\n\n"
-                "To get started, tell me your destination and duration (e.g. *'Plan a 3-day Hampi trip with auto and ₹15,000 budget'*)."
+                f"I am Travel Genie! 🧞‍♂️ I build mathematically optimal, time-feasible itineraries across {dest_count} Indian destinations "
+                "(including Hampi, Mumbai, Jaipur, Varanasi, Leh, Manali, Kochi, Puducherry, Goa, Coorg, Dandeli, and more) "
+                "using Multi-Criteria Scoring (MCDM), Spatial K-Means clustering, and Google OR-Tools.\n\n"
+                "To get started, tell me your destination and duration (e.g. *'Plan a 3-day Jaipur trip with auto and ₹15,000 budget'*)."
             )
             assistant_msg = ChatMessage(
                 session_id=session.id,

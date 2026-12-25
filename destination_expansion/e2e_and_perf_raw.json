@@ -1,0 +1,317 @@
+{
+  "scenarios": [
+    {
+      "scenario": "A_Hampi_3d",
+      "dest": "hampi",
+      "days": 3,
+      "scheduled": 8,
+      "deferred": 2,
+      "dist_km": 4.966,
+      "reduction_pct": 11.53,
+      "total_ms": 2096.56,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.68,
+        "SPATIAL_CLUSTERING": 59.51,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2006.57,
+        "DATABASE_PERSISTENCE": 12.26,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "B_Mumbai_4d",
+      "dest": "mumbai",
+      "days": 4,
+      "scheduled": 13,
+      "deferred": 3,
+      "dist_km": 45.261,
+      "reduction_pct": 11.97,
+      "total_ms": 2611.26,
+      "stages": {
+        "MCDM_RECOMMENDATION": 1.75,
+        "SPATIAL_CLUSTERING": 60.81,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2509.23,
+        "DATABASE_PERSISTENCE": 17.6,
+        "NLG_EXPLANATION": 0.06
+      }
+    },
+    {
+      "scenario": "C_Jaipur_3d",
+      "dest": "jaipur",
+      "days": 3,
+      "scheduled": 10,
+      "deferred": 2,
+      "dist_km": 18.147,
+      "reduction_pct": 0.37,
+      "total_ms": 2588.55,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.92,
+        "SPATIAL_CLUSTERING": 60.14,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2507.13,
+        "DATABASE_PERSISTENCE": 15.28,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "D_Varanasi_3d",
+      "dest": "varanasi",
+      "days": 3,
+      "scheduled": 10,
+      "deferred": 0,
+      "dist_km": 10.893,
+      "reduction_pct": 29.69,
+      "total_ms": 1095.18,
+      "stages": {
+        "MCDM_RECOMMENDATION": 1.32,
+        "SPATIAL_CLUSTERING": 57.65,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 1002.91,
+        "DATABASE_PERSISTENCE": 11.06,
+        "NLG_EXPLANATION": 0.04
+      }
+    },
+    {
+      "scenario": "E_Puducherry_3d",
+      "dest": "puducherry",
+      "days": 3,
+      "scheduled": 6,
+      "deferred": 5,
+      "dist_km": 10.256,
+      "reduction_pct": 43.36,
+      "total_ms": 3112.29,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.78,
+        "SPATIAL_CLUSTERING": 60.55,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 3010.94,
+        "DATABASE_PERSISTENCE": 12.48,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "F_Manali_3d",
+      "dest": "manali",
+      "days": 3,
+      "scheduled": 7,
+      "deferred": 3,
+      "dist_km": 7.103,
+      "reduction_pct": 0.13,
+      "total_ms": 1612.13,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.74,
+        "SPATIAL_CLUSTERING": 60.78,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 1504.69,
+        "DATABASE_PERSISTENCE": 16.29,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "G1_Leh_1d_excursion_guard",
+      "dest": "leh",
+      "days": 1,
+      "scheduled": 3,
+      "deferred": 1,
+      "dist_km": 37.925,
+      "reduction_pct": 44.64,
+      "total_ms": 546.63,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.89,
+        "SPATIAL_CLUSTERING": 0.13,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 501.52,
+        "DATABASE_PERSISTENCE": 14.94,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "G2_Leh_3d_pangong_dedicated",
+      "dest": "leh",
+      "days": 3,
+      "scheduled": 7,
+      "deferred": 5,
+      "dist_km": 81.881,
+      "reduction_pct": 31.37,
+      "total_ms": 3606.1,
+      "stages": {
+        "MCDM_RECOMMENDATION": 1.47,
+        "SPATIAL_CLUSTERING": 57.47,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 3510.92,
+        "DATABASE_PERSISTENCE": 19.09,
+        "NLG_EXPLANATION": 0.04
+      }
+    },
+    {
+      "scenario": "H_SriVijayaPuram_3d",
+      "dest": "sri_vijaya_puram",
+      "days": 3,
+      "scheduled": 5,
+      "deferred": 5,
+      "dist_km": 12.475,
+      "reduction_pct": 0.0,
+      "total_ms": 3105.1,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.74,
+        "SPATIAL_CLUSTERING": 56.53,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 3009.25,
+        "DATABASE_PERSISTENCE": 16.74,
+        "NLG_EXPLANATION": 0.06
+      }
+    },
+    {
+      "scenario": "I_SawaiMadhopur_2d",
+      "dest": "sawai_madhopur",
+      "days": 2,
+      "scheduled": 7,
+      "deferred": 1,
+      "dist_km": 40.627,
+      "reduction_pct": 0.63,
+      "total_ms": 1101.05,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.85,
+        "SPATIAL_CLUSTERING": 57.07,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 1003.92,
+        "DATABASE_PERSISTENCE": 17.48,
+        "NLG_EXPLANATION": 0.06
+      }
+    },
+    {
+      "scenario": "J_Rishikesh_3d",
+      "dest": "rishikesh",
+      "days": 3,
+      "scheduled": 6,
+      "deferred": 4,
+      "dist_km": 7.621,
+      "reduction_pct": 0.0,
+      "total_ms": 2610.48,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.69,
+        "SPATIAL_CLUSTERING": 59.65,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2507.32,
+        "DATABASE_PERSISTENCE": 16.07,
+        "NLG_EXPLANATION": 0.04
+      }
+    },
+    {
+      "scenario": "K1_Alias_Panaji",
+      "dest": "goa",
+      "days": 2,
+      "scheduled": 4,
+      "deferred": 4,
+      "dist_km": 14.49,
+      "reduction_pct": 0.0,
+      "total_ms": 2596.23,
+      "stages": {
+        "MCDM_RECOMMENDATION": 1.48,
+        "SPATIAL_CLUSTERING": 57.3,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2506.6,
+        "DATABASE_PERSISTENCE": 10.63,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "K2_Alias_Madikeri",
+      "dest": "coorg",
+      "days": 2,
+      "scheduled": 4,
+      "deferred": 4,
+      "dist_km": 15.361,
+      "reduction_pct": 0.0,
+      "total_ms": 2600.41,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.77,
+        "SPATIAL_CLUSTERING": 57.39,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2506.95,
+        "DATABASE_PERSISTENCE": 14.73,
+        "NLG_EXPLANATION": 0.04
+      }
+    },
+    {
+      "scenario": "M_Delhi_7d",
+      "dest": "delhi",
+      "days": 7,
+      "scheduled": 16,
+      "deferred": 0,
+      "dist_km": 11.908,
+      "reduction_pct": 30.86,
+      "total_ms": 1608.16,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.96,
+        "SPATIAL_CLUSTERING": 61.6,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 1504.04,
+        "DATABASE_PERSISTENCE": 11.94,
+        "NLG_EXPLANATION": 0.04
+      }
+    },
+    {
+      "scenario": "O1_Coorg_2d",
+      "dest": "coorg",
+      "days": 2,
+      "scheduled": 4,
+      "deferred": 4,
+      "dist_km": 20.177,
+      "reduction_pct": 19.05,
+      "total_ms": 2609.14,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.74,
+        "SPATIAL_CLUSTERING": 57.95,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2507.67,
+        "DATABASE_PERSISTENCE": 12.46,
+        "NLG_EXPLANATION": 0.04
+      }
+    },
+    {
+      "scenario": "O2_Goa_3d",
+      "dest": "goa",
+      "days": 3,
+      "scheduled": 6,
+      "deferred": 6,
+      "dist_km": 32.652,
+      "reduction_pct": 0.0,
+      "total_ms": 3601.73,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.83,
+        "SPATIAL_CLUSTERING": 58.73,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 3511.03,
+        "DATABASE_PERSISTENCE": 10.95,
+        "NLG_EXPLANATION": 0.03
+      }
+    },
+    {
+      "scenario": "O3_Dandeli_2d",
+      "dest": "dandeli",
+      "days": 2,
+      "scheduled": 4,
+      "deferred": 4,
+      "dist_km": 20.568,
+      "reduction_pct": 27.87,
+      "total_ms": 2596.74,
+      "stages": {
+        "MCDM_RECOMMENDATION": 0.72,
+        "SPATIAL_CLUSTERING": 57.11,
+        "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2507.04,
+        "DATABASE_PERSISTENCE": 10.7,
+        "NLG_EXPLANATION": 0.04
+      }
+    }
+  ],
+  "perf": {
+    "get_36_destinations_ms": 15.59,
+    "search_destinations_alias_ms": 15.81,
+    "get_401_attractions_ms": 28.53,
+    "seasonal_compare_36_ms": 4.55,
+    "mumbai_4d_pipeline_stages_ms": {
+      "MCDM_RECOMMENDATION": 1.75,
+      "SPATIAL_CLUSTERING": 60.81,
+      "ROUTE_OPTIMIZATION_AND_SCHEDULING": 2509.23,
+      "DATABASE_PERSISTENCE": 17.6,
+      "NLG_EXPLANATION": 0.06
+    },
+    "intercity_island_chennai_svp_ms": 26.73,
+    "chat_jaipur_turn1_ms": 2626.29,
+    "chat_jaipur_replan_ms": 1113.68,
+    "delhi_7d_pipeline_stages_ms": {
+      "MCDM_RECOMMENDATION": 0.96,
+      "SPATIAL_CLUSTERING": 61.6,
+      "ROUTE_OPTIMIZATION_AND_SCHEDULING": 1504.04,
+      "DATABASE_PERSISTENCE": 11.94,
+      "NLG_EXPLANATION": 0.04
+    },
+    "accommodations_jaipur_ms": 23.44
+  }
+}

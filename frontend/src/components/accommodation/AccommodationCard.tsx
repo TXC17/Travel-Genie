@@ -78,7 +78,10 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
             </span>
 
             {/* Rating & Review Count (Requirement E: honest labelling) */}
-            {accommodation.rating !== null && accommodation.rating !== undefined && accommodation.rating > 0 ? (
+            {accommodation.rating !== null &&
+            accommodation.rating !== undefined &&
+            accommodation.rating > 0 &&
+            (accommodation.provenance as Record<string, any> | undefined)?.rating_status !== 'unavailable' ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                 <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
                 <span>{accommodation.rating.toFixed(1)}</span>
@@ -173,7 +176,10 @@ export const AccommodationCard: React.FC<AccommodationCardProps> = ({
 
           <div className="flex items-center gap-3 text-slate-600 dark:text-neutral-300 text-[11px] font-medium flex-wrap">
             <span className="flex items-center gap-1">
-              {accommodation.rating !== null && accommodation.rating !== undefined && accommodation.rating > 0 ? (
+              {accommodation.rating !== null &&
+              accommodation.rating !== undefined &&
+              accommodation.rating > 0 &&
+              (accommodation.provenance as Record<string, any> | undefined)?.rating_status !== 'unavailable' ? (
                 <>
                   <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
                   <span className="font-bold text-slate-800 dark:text-neutral-200">

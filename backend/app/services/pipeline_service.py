@@ -24,7 +24,9 @@ from app.schemas.optimization import (
     MultiDayTripOptimizationResponse,
     OptimizedDayScheduleSchema,
     DayOptimizationMetricsSchema,
+    DeferredAttractionSchema,
 )
+from app.schemas.clustering import ClusterDaySchema, ClusterCentroidSchema
 from app.schemas.chat import ExtractedTripConstraintsSchema
 from app.schemas.pipeline import (
     GenerateItineraryRequest,
@@ -80,10 +82,13 @@ class PlanningPipelineService:
         4. OR-Tools route optimization with accommodation awareness (Phase 6)
         5. AUDIT-09 leisure/rest-day schedule allocation when requested duration > effective clusters
         """
-        # 1. Destination Validation
-        dest = db.query(Destination).filter(Destination.id == destination_id).first()
+        # 1. Destination Validation (supports alias resolution)
+        from app.services.destination_service import DestinationService
+        resolved_dest_id = DestinationService.resolve_destination_id(destination_id)
+        dest = db.query(Destination).filter(Destination.id == resolved_dest_id).first()
         if not dest:
             raise EntityNotFoundException("Destination", destination_id)
+        destination_id = dest.id
 
         # 2. Stage 1: Candidate Fetching & MCDM Recommendation (Phase 4)
         s1_start = time.perf_counter()
@@ -120,13 +125,90 @@ class PlanningPipelineService:
             )
         ]
 
-        # 3. Stage 2: Spatial K-Means Day Partitioning (Phase 5)
+        # 3. Stage 2: Spatial K-Means Day Partitioning (with dedicated excursion handling)
         s2_start = time.perf_counter()
-        partition_res = self.clusterer.partition_days(
-            destination_id=destination_id,
-            attractions=candidate_entities,
-            requested_k=duration_days,
-        )
+        dedicated_excursions = []
+        local_candidates = []
+        excursion_deferred: List[DeferredAttractionSchema] = []
+
+        for attr_ent in candidate_entities:
+            prov = getattr(attr_ent, "provenance", None) or {}
+            dist_hub = prov.get("approx_distance_from_hub_km")
+            if dist_hub is None:
+                dist_hub = self.clusterer.haversine_distance_km(
+                    dest.latitude, dest.longitude, attr_ent.latitude, attr_ent.longitude
+                ) * 1.30
+            is_dedicated = (prov.get("excursion_type") == "dedicated_day_excursion") and (dist_hub > 22.0)
+            if is_dedicated:
+                if duration_days == 1 and dist_hub > 35.0:
+                    excursion_deferred.append(
+                        DeferredAttractionSchema(
+                            attraction_id=str(attr_ent.id),
+                            attraction_name=str(attr_ent.name),
+                            original_day_number=1,
+                            reason=(
+                                f"Requires a separate full-day excursion (~{dist_hub:.0f} km from {dest.name} hub); "
+                                "cannot be safely combined into a 1-day city itinerary."
+                            ),
+                            violating_constraint="excursion_duration",
+                            mcdm_score=mcdm_scores_map.get(attr_ent.id),
+                        )
+                    )
+                else:
+                    dedicated_excursions.append(attr_ent)
+            else:
+                local_candidates.append(attr_ent)
+
+        # Allocate at most (duration_days - 1) dedicated excursion days when local stops exist
+        if dedicated_excursions and duration_days >= 2 and local_candidates:
+            max_exc_days = min(len(dedicated_excursions), max(0, duration_days - 1))
+            active_excursions = dedicated_excursions[:max_exc_days]
+            # Extra excursions beyond day capacity go back into deferred list cleanly
+            for overflow in dedicated_excursions[max_exc_days:]:
+                excursion_deferred.append(
+                    DeferredAttractionSchema(
+                        attraction_id=str(overflow.id),
+                        attraction_name=str(overflow.name),
+                        original_day_number=duration_days,
+                        reason=f"Additional dedicated excursion deferred to keep {duration_days}-day schedule realistic.",
+                        violating_constraint="excursion_capacity",
+                        mcdm_score=mcdm_scores_map.get(overflow.id),
+                    )
+                )
+            local_k = max(1, duration_days - len(active_excursions))
+            partition_res = self.clusterer.partition_days(
+                destination_id=destination_id,
+                attractions=local_candidates,
+                requested_k=local_k,
+            )
+            # Append each dedicated excursion as its own isolated ClusterDaySchema
+            next_day_num = len(partition_res.clusters) + 1
+            for exc_idx, exc_attr in enumerate(active_excursions):
+                partition_res.clusters.append(
+                    ClusterDaySchema(
+                        day_number=next_day_num + exc_idx,
+                        cluster_id=100 + exc_idx,
+                        attraction_count=1,
+                        centroid=ClusterCentroidSchema(
+                            latitude=round(float(exc_attr.latitude), 6),
+                            longitude=round(float(exc_attr.longitude), 6),
+                        ),
+                        avg_distance_to_centroid_km=0.0,
+                        max_distance_to_centroid_km=0.0,
+                        dispersion_km=0.0,
+                        is_low_utilization=False,
+                        utilization_note="Dedicated full-day/separate excursion outside core city cluster.",
+                        attractions=[exc_attr],
+                    )
+                )
+            partition_res.effective_k = len(partition_res.clusters)
+        else:
+            cluster_input = local_candidates if local_candidates else candidate_entities
+            partition_res = self.clusterer.partition_days(
+                destination_id=destination_id,
+                attractions=cluster_input,
+                requested_k=duration_days,
+            )
         s2_duration = (time.perf_counter() - s2_start) * 1000
         stages.append(
             PipelineStageTelemetrySchema(
@@ -178,6 +260,9 @@ class PlanningPipelineService:
             mcdm_scores_map=mcdm_scores_map,
         )
         optimized_itinerary = self.optimizer.optimize_multi_day_trip(opt_req)
+        if excursion_deferred:
+            optimized_itinerary.deferred_attractions.extend(excursion_deferred)
+            optimized_itinerary.total_deferred_attractions = len(optimized_itinerary.deferred_attractions)
 
         # AUDIT-09: Explicitly allocate leisure/rest days when requested duration exceeds effective sightseeing clusters
         current_scheduled_days = len(optimized_itinerary.days)
@@ -379,7 +464,7 @@ class PlanningPipelineService:
 
         trip = Trip(
             creator_id=user_id,
-            destination_id=request.destination_id,
+            destination_id=dest.id,
             title=trip_title,
             start_date=request.start_date,
             end_date=persisted_end_date,
@@ -443,7 +528,7 @@ class PlanningPipelineService:
         )
 
         constraints_schema = ExtractedTripConstraintsSchema(
-            destination_id=request.destination_id,
+            destination_id=dest.id,
             destination_name=dest.name,
             duration_days=request.duration_days,
             total_budget=request.total_budget,
@@ -461,7 +546,7 @@ class PlanningPipelineService:
             itinerary_id=db_itinerary.id,
             version=db_itinerary.version,
             title=trip_title,
-            destination_id=request.destination_id,
+            destination_id=dest.id,
             constraints=constraints_schema,
             itinerary=optimized_itinerary,
             diagnostics=diagnostics,

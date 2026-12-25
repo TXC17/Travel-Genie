@@ -45,6 +45,7 @@ export interface Attraction {
   best_time_to_visit?: string;
   tags?: string[];
   is_verified?: boolean;
+  provenance?: Record<string, any>;
 }
 
 export interface ScoreBreakdown {

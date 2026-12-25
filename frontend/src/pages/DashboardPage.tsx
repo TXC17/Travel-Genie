@@ -280,8 +280,8 @@ export const DashboardPage: React.FC = () => {
               {trips.map((t) => {
                 const meta = DESTINATION_META[t.destination_id.toLowerCase()] || {
                   emoji: '📍',
-                  name: t.destination_id.toUpperCase(),
-                  state: 'Destination',
+                  name: t.destination_id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+                  state: 'India',
                   badgeColor: 'bg-emerald-100 text-emerald-800',
                 };
                 const isEditingThisTrip = editingTripId === t.id;

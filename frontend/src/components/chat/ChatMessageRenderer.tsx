@@ -45,14 +45,18 @@ export const ChatMessageRenderer: React.FC<ChatMessageRendererProps> = ({
         </div>
 
         {/* Quick action chips if it's a greeting or destination question */}
-        {(content.includes('Hampi, Coorg, Dandeli, or Goa') || content.includes('Welcome to Travel Genie')) &&
+        {(content.includes('Indian destinations') ||
+          content.includes('Hampi, Coorg, Dandeli, or Goa') ||
+          content.includes('Welcome to Travel Genie')) &&
           onSuggestionClick && (
             <div className="pt-2 flex flex-wrap gap-2">
               {[
-                '🌴 Plan 3 days in Goa',
+                '🏰 Plan 3 days in Jaipur',
                 '🏛️ 3-day Hampi trip with auto',
+                '🌆 4 days in Mumbai heritage & food',
+                '🏔️ 3 days in Leh Ladakh',
+                '🌴 Plan 3 days in Goa',
                 '☕ 2 days in Coorg with nature',
-                '🛶 2 days in Dandeli adventure',
               ].map((chip, idx) => (
                 <button
                   key={idx}

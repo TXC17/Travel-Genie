@@ -100,7 +100,7 @@ export const ChatPage: React.FC = () => {
           session_id: session.id,
           sender: 'assistant',
           content:
-            '👋 Hello! I am your AI Travel Genie assistant. Ask me to plan a trip to Hampi, Coorg, Dandeli, or Goa! (e.g. *"Plan a 3-day Hampi trip for 2 people with a ₹15,000 budget and auto transport"*).',
+            '👋 Hello! I am your AI Travel Genie assistant. Ask me to plan a trip across 36 Indian destinations — including Hampi, Mumbai, Jaipur, Varanasi, Leh, Manali, Kochi, Puducherry, Goa, Coorg, Dandeli, and more! (e.g. *"Plan a 3-day Jaipur trip for 2 people with a ₹15,000 budget and auto transport"*).',
         },
       ]);
       setTimeout(() => chatInputRef.current?.focus(), 50);

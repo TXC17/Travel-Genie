@@ -29,7 +29,9 @@ class AttractionService:
         query = db.query(Attraction)
 
         if filters.destination_id:
-            query = query.filter(Attraction.destination_id == filters.destination_id)
+            from app.services.destination_service import DestinationService
+            resolved_dest = DestinationService.resolve_destination_id(filters.destination_id)
+            query = query.filter(Attraction.destination_id == resolved_dest)
 
         if filters.category:
             query = query.filter(

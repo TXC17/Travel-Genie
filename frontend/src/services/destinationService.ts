@@ -26,8 +26,8 @@ export interface SeasonalComparisonResponse {
 }
 
 export const destinationService = {
-  async getDestinations(): Promise<Destination[]> {
-    const res = await apiClient.get<Destination[]>('/destinations');
+  async getDestinations(params?: { q?: string; state?: string }): Promise<Destination[]> {
+    const res = await apiClient.get<Destination[]>('/destinations', { params });
     return res.data;
   },
 

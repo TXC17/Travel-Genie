@@ -13,12 +13,12 @@ def test_seed_database_execution(db_session):
     """Verify that seed_database inserts all curated entities and enforces provenance."""
     stats = seed_database(db_session)
 
-    assert stats["destinations"] == 4
-    assert stats["categories"] == 5
-    assert stats["seasonal_records"] == 48
-    assert stats["total_attractions"] >= 34
+    assert stats["destinations"] == 36
+    assert stats["categories"] == 11
+    assert stats["seasonal_records"] == 432
+    assert stats["total_attractions"] >= 400
     assert stats["users"] >= 1
-    assert stats["accommodations"] >= 16
+    assert stats["accommodations"] >= 60
 
     # Verify destinations exist
     destinations = db_session.query(Destination).all()
@@ -71,19 +71,18 @@ def test_destinations_and_transport_rates_provenance_schema():
     with open(dest_path, "r", encoding="utf-8") as f:
         destinations = json.load(f)
 
-    assert len(destinations) == 4
+    assert len(destinations) == 36
     for d in destinations:
         assert "provenance" in d
         prov = d["provenance"]
         assert "coordinates_source" in prov
         assert "coordinate_type" in prov
         assert prov["verification_status"] in ["SUBSTANTIATED_BENCHMARK", "UNVERIFIED"]
-        # Confirm Hampi, Coorg, and Goa are substantiated benchmarks while Dandeli is an empirical centroid
-        if d["id"] in ["hampi", "coorg", "goa"]:
-            assert prov["verification_status"] == "SUBSTANTIATED_BENCHMARK"
-        else:
+        # Confirm Hampi, Coorg, Goa, and expanded destinations are substantiated benchmarks while Dandeli remains unverified empirical centroid
+        if d["id"] == "dandeli":
             assert prov["verification_status"] == "UNVERIFIED"
-            assert d["id"] == "dandeli"
+        else:
+            assert prov["verification_status"] == "SUBSTANTIATED_BENCHMARK"
 
     # 2. Verify transport_rates.json provenance and numeric preservation
     rates_path = data_dir / "transport_rates.json"

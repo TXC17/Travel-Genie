@@ -299,7 +299,8 @@ def test_greeting_says_hello_back(client, auth_headers):
     data = msg_res.json()
     assert data["is_clarification"] is True
     assert "Hello" in data["content"] or "Hi" in data["content"]
-    assert "Hampi, Coorg, Dandeli, or Goa" in data["content"]
+    assert "36 Indian destinations" in data["content"]
+    assert "Hampi" in data["content"] and "Coorg" in data["content"] and "Goa" in data["content"]
 
 
 def test_destination_followed_by_isolated_number_duration(client, auth_headers, db_session):

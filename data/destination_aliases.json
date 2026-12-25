@@ -1,0 +1,489 @@
+{
+  "hampi": {
+    "name": "Hampi",
+    "state": "Karnataka",
+    "aliases": [
+      "hampi",
+      "vijayanagara",
+      "unesco hampi",
+      "hosapete hampi"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "coorg": {
+    "name": "Coorg",
+    "state": "Karnataka",
+    "aliases": [
+      "coorg",
+      "kodagu",
+      "madikeri",
+      "madikeri coorg",
+      "madikeri (coorg)"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Mysuru Junction (MYS) / Hassan (HAS)",
+    "region_type": "hill_station"
+  },
+  "dandeli": {
+    "name": "Dandeli",
+    "state": "Karnataka",
+    "aliases": [
+      "dandeli",
+      "kali river",
+      "dandeli jungle"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Alnavar Junction (LWR) / Dharwad (DWR)",
+    "region_type": "wildlife"
+  },
+  "goa": {
+    "name": "Goa",
+    "state": "Goa",
+    "aliases": [
+      "goa",
+      "north goa",
+      "south goa",
+      "panaji",
+      "panjim",
+      "calangute",
+      "baga",
+      "anjuna",
+      "candolim",
+      "old goa"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "coastal_heritage"
+  },
+  "mumbai": {
+    "name": "Mumbai",
+    "state": "Maharashtra",
+    "aliases": [
+      "mumbai",
+      "bombay",
+      "colaba",
+      "marine drive"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "metro"
+  },
+  "jaipur": {
+    "name": "Jaipur",
+    "state": "Rajasthan",
+    "aliases": [
+      "jaipur",
+      "pink city",
+      "amer",
+      "amber fort"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage_metro"
+  },
+  "kochi": {
+    "name": "Kochi",
+    "state": "Kerala",
+    "aliases": [
+      "kochi",
+      "cochin",
+      "fort kochi",
+      "ernakulam"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "coastal_heritage"
+  },
+  "delhi": {
+    "name": "Delhi",
+    "state": "Delhi",
+    "aliases": [
+      "delhi",
+      "new delhi",
+      "old delhi",
+      "dilli",
+      "ncr"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "metro"
+  },
+  "hyderabad": {
+    "name": "Hyderabad",
+    "state": "Telangana",
+    "aliases": [
+      "hyderabad",
+      "secunderabad",
+      "cyberabad",
+      "charminar"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "metro"
+  },
+  "udaipur": {
+    "name": "Udaipur",
+    "state": "Rajasthan",
+    "aliases": [
+      "udaipur",
+      "city of lakes",
+      "mewar"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "shillong": {
+    "name": "Shillong",
+    "state": "Meghalaya",
+    "aliases": [
+      "shillong",
+      "meghalaya capital",
+      "khasi hills"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Guwahati Junction (GHY) - ~100 km",
+    "region_type": "hill_station"
+  },
+  "kolkata": {
+    "name": "Kolkata",
+    "state": "West Bengal",
+    "aliases": [
+      "kolkata",
+      "calcutta",
+      "howrah"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "metro"
+  },
+  "mysuru": {
+    "name": "Mysuru",
+    "state": "Karnataka",
+    "aliases": [
+      "mysuru",
+      "mysore"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "bengaluru": {
+    "name": "Bengaluru",
+    "state": "Karnataka",
+    "aliases": [
+      "bengaluru",
+      "bangalore",
+      "garden city"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "metro"
+  },
+  "chandigarh": {
+    "name": "Chandigarh",
+    "state": "Chandigarh",
+    "aliases": [
+      "chandigarh",
+      "city beautiful"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "ahmedabad": {
+    "name": "Ahmedabad",
+    "state": "Gujarat",
+    "aliases": [
+      "ahmedabad",
+      "amdavad",
+      "karnavati"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage_metro"
+  },
+  "chennai": {
+    "name": "Chennai",
+    "state": "Tamil Nadu",
+    "aliases": [
+      "chennai",
+      "madras"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "metro"
+  },
+  "visakhapatnam": {
+    "name": "Visakhapatnam",
+    "state": "Andhra Pradesh",
+    "aliases": [
+      "visakhapatnam",
+      "vizag",
+      "waltair"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "coastal"
+  },
+  "agra": {
+    "name": "Agra",
+    "state": "Uttar Pradesh",
+    "aliases": [
+      "agra",
+      "taj city",
+      "taj mahal"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "jaisalmer": {
+    "name": "Jaisalmer",
+    "state": "Rajasthan",
+    "aliases": [
+      "jaisalmer",
+      "golden city"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "desert_heritage"
+  },
+  "varanasi": {
+    "name": "Varanasi",
+    "state": "Uttar Pradesh",
+    "aliases": [
+      "varanasi",
+      "benares",
+      "banaras",
+      "kashi"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "spiritual_heritage"
+  },
+  "amritsar": {
+    "name": "Amritsar",
+    "state": "Punjab",
+    "aliases": [
+      "amritsar",
+      "golden temple city"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "spiritual_heritage"
+  },
+  "bhubaneswar": {
+    "name": "Bhubaneswar",
+    "state": "Odisha",
+    "aliases": [
+      "bhubaneswar",
+      "bhubaneshwar",
+      "temple city"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "madurai": {
+    "name": "Madurai",
+    "state": "Tamil Nadu",
+    "aliases": [
+      "madurai",
+      "temple town madurai"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "spiritual_heritage"
+  },
+  "bhopal": {
+    "name": "Bhopal",
+    "state": "Madhya Pradesh",
+    "aliases": [
+      "bhopal",
+      "city of lakes bhopal"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "heritage"
+  },
+  "rishikesh": {
+    "name": "Rishikesh",
+    "state": "Uttarakhand",
+    "aliases": [
+      "rishikesh",
+      "yoga capital"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "spiritual_adventure"
+  },
+  "leh": {
+    "name": "Leh",
+    "state": "Ladakh",
+    "aliases": [
+      "leh",
+      "ladakh",
+      "leh ladakh",
+      "leh-ladakh"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Jammu Tawi / Udhampur (seasonal road)",
+    "region_type": "high_altitude"
+  },
+  "manali": {
+    "name": "Manali",
+    "state": "Himachal Pradesh",
+    "aliases": [
+      "manali",
+      "kullu manali"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Joginder Nagar (JDNX) / Chandigarh (CDG)",
+    "region_type": "hill_station"
+  },
+  "srinagar": {
+    "name": "Srinagar",
+    "state": "Jammu and Kashmir",
+    "aliases": [
+      "srinagar",
+      "kashmir",
+      "dal lake"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Srinagar / Banihal-Baramulla regional line (mainland via Jammu Tawi/Udhampur)",
+    "region_type": "hill_station"
+  },
+  "darjeeling": {
+    "name": "Darjeeling",
+    "state": "West Bengal",
+    "aliases": [
+      "darjeeling",
+      "queen of hills"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "New Jalpaiguri (NJP) - road/toy train onward",
+    "region_type": "hill_station"
+  },
+  "gangtok": {
+    "name": "Gangtok",
+    "state": "Sikkim",
+    "aliases": [
+      "gangtok",
+      "sikkim capital"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "New Jalpaiguri (NJP) - ~120 km by road",
+    "region_type": "hill_station"
+  },
+  "munnar": {
+    "name": "Munnar",
+    "state": "Kerala",
+    "aliases": [
+      "munnar"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": false,
+    "nearest_railhead": "Aluva (AWY) / Ernakulam Junction (ERS)",
+    "region_type": "hill_station"
+  },
+  "alappuzha": {
+    "name": "Alappuzha",
+    "state": "Kerala",
+    "aliases": [
+      "alappuzha",
+      "alleppey",
+      "alleppy"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "coastal_backwater"
+  },
+  "puducherry": {
+    "name": "Puducherry",
+    "state": "Puducherry",
+    "aliases": [
+      "puducherry",
+      "pondicherry",
+      "pondy",
+      "white town"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "coastal_heritage"
+  },
+  "sawai_madhopur": {
+    "name": "Sawai Madhopur",
+    "state": "Rajasthan",
+    "aliases": [
+      "sawai madhopur",
+      "ranthambore",
+      "ranthambhore"
+    ],
+    "is_island": false,
+    "road_from_mainland": true,
+    "rail_from_mainland": true,
+    "region_type": "wildlife"
+  },
+  "sri_vijaya_puram": {
+    "name": "Sri Vijaya Puram",
+    "state": "Andaman and Nicobar Islands",
+    "aliases": [
+      "sri vijaya puram",
+      "port blair",
+      "andaman",
+      "andamans",
+      "sri vijayapuram"
+    ],
+    "is_island": true,
+    "road_from_mainland": false,
+    "rail_from_mainland": false,
+    "nearest_airport": "Veer Savarkar International Airport (IXZ)",
+    "waterway_notes": "Passenger ships operate from Chennai, Kolkata, and Visakhapatnam ports; no road or rail link to mainland India.",
+    "region_type": "island"
+  }
+}

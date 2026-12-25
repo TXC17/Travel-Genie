@@ -83,6 +83,58 @@ class IntercityTransportService:
 
         self.rates: Dict[str, Any] = self._load_rates()
         self.verified_routes: List[Dict[str, Any]] = self._load_routes()
+        self.destination_meta: Dict[str, Dict[str, Any]] = {}
+        self._load_canonical_destinations()
+
+    def _load_canonical_destinations(self) -> None:
+        """Dynamically extend DESTINATION_ALIASES and KNOWN_ORIGIN_HUBS from data/."""
+        dest_aliases: Dict[str, Tuple[str, float, float, str]] = dict(self.DESTINATION_ALIASES)
+        origin_hubs: Dict[str, Tuple[float, float, str]] = dict(self.KNOWN_ORIGIN_HUBS)
+        meta_map: Dict[str, Dict[str, Any]] = {}
+
+        dests_path = os.path.join(self.data_dir, "destinations.json")
+        aliases_path = os.path.join(self.data_dir, "destination_aliases.json")
+        dest_coords: Dict[str, Tuple[float, float, str]] = {}
+
+        if os.path.isfile(dests_path):
+            try:
+                with open(dests_path, "r", encoding="utf-8") as f:
+                    for d in json.load(f):
+                        did = d["id"].lower()
+                        lat, lon, name = float(d["latitude"]), float(d["longitude"]), d["name"]
+                        dest_coords[did] = (lat, lon, name)
+                        dest_aliases.setdefault(did, (did, lat, lon, name))
+                        origin_hubs.setdefault(did, (lat, lon, name))
+                        origin_hubs.setdefault(name.lower(), (lat, lon, name))
+            except Exception:
+                pass
+
+        if os.path.isfile(aliases_path):
+            try:
+                with open(aliases_path, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                for did_raw, info in raw.items():
+                    did = did_raw.lower()
+                    meta_map[did] = info
+                    if did in dest_coords:
+                        lat, lon, name = dest_coords[did]
+                        display = dest_aliases.get(did, (did, lat, lon, name))[3]
+                        for alias in info.get("aliases", []):
+                            al = alias.lower().strip()
+                            if al:
+                                dest_aliases.setdefault(al, (did, lat, lon, display))
+                                origin_hubs.setdefault(al, (lat, lon, name))
+            except Exception:
+                pass
+
+        # Ensure longest aliases match first during resolution
+        self.DESTINATION_ALIASES = dict(
+            sorted(dest_aliases.items(), key=lambda kv: len(kv[0]), reverse=True)
+        )
+        self.KNOWN_ORIGIN_HUBS = dict(
+            sorted(origin_hubs.items(), key=lambda kv: len(kv[0]), reverse=True)
+        )
+        self.destination_meta = meta_map
 
     def _load_rates(self) -> Dict[str, Any]:
         path = os.path.join(self.data_dir, "intercity_transport_rates.json")
@@ -116,12 +168,18 @@ class IntercityTransportService:
     def resolve_destination(self, dest_input: str) -> Tuple[str, str, float, float]:
         """Normalize destination input to canonical (dest_id, display_name, lat, lon)."""
         clean = re.sub(r"[^\w\s]", "", dest_input.lower()).strip()
+        # Exact match first
+        if clean in self.DESTINATION_ALIASES:
+            data = self.DESTINATION_ALIASES[clean]
+            return data[0], data[3], data[1], data[2]
+        # Substring match (longest key first)
         for alias, data in self.DESTINATION_ALIASES.items():
-            if alias in clean or clean in alias:
+            if len(alias) >= 3 and (alias in clean or clean in alias):
                 return data[0], data[3], data[1], data[2]
+        supported_count = len({v[0] for v in self.DESTINATION_ALIASES.values()})
         raise TravelGenieException(
             status_code=404,
-            detail=f"Unsupported destination '{dest_input}'. Supported destinations are Dandeli, Coorg, Hampi, and Goa."
+            detail=f"Unsupported destination '{dest_input}'. Travel Genie currently supports {supported_count} Indian destinations (e.g., Hampi, Mumbai, Jaipur, Varanasi, Leh, Puducherry, Goa, Coorg, Dandeli)."
         )
 
     def resolve_origin(self, origin_input: str) -> Tuple[str, Optional[Tuple[float, float]]]:
@@ -161,8 +219,9 @@ class IntercityTransportService:
         # Check for verified route in curated database
         verified_route = self.find_verified_route(origin_display, dest_id)
 
-        # Determine distance baselines
+        # Determine distance baselines & island/topography realities
         is_verified = False
+        road_available = True
         road_distance_km: Optional[float] = None
         rail_distance_km: Optional[float] = None
         air_distance_km: Optional[float] = None
@@ -172,18 +231,36 @@ class IntercityTransportService:
         boat_notes: Optional[str] = None
         route_provenance: Dict[str, Any] = {}
 
+        dest_profile = self.destination_meta.get(dest_id, {})
+        is_island = bool(dest_profile.get("is_island", False))
+        road_from_mainland = bool(dest_profile.get("road_from_mainland", True))
+        rail_from_mainland = bool(dest_profile.get("rail_from_mainland", True))
+
         if verified_route:
-            is_verified = True
-            road_distance_km = float(verified_route["road_distance_km"])
-            rail_distance_km = float(verified_route["rail_distance_km"]) if verified_route.get("rail_distance_km") else None
-            rail_available = bool(verified_route.get("rail_available", False))
+            is_verified = bool(verified_route.get("is_verified", True))
+            road_available = bool(verified_route.get("road_available", True)) and road_from_mainland
+            road_distance_km = (
+                float(verified_route["road_distance_km"])
+                if verified_route.get("road_distance_km") is not None
+                else None
+            )
+            rail_distance_km = (
+                float(verified_route["rail_distance_km"])
+                if verified_route.get("rail_distance_km") is not None
+                else None
+            )
+            rail_available = bool(verified_route.get("rail_available", False)) and rail_from_mainland
             flight_available = bool(verified_route.get("flight_available", False))
-            air_distance_km = float(verified_route["flight_straight_line_km"]) if verified_route.get("flight_straight_line_km") else None
+            air_distance_km = (
+                float(verified_route["flight_straight_line_km"])
+                if verified_route.get("flight_straight_line_km") is not None
+                else None
+            )
             boat_available = bool(verified_route.get("boat_available", False))
             boat_notes = verified_route.get("boat_notes")
             route_provenance = {
                 "source": verified_route.get("provenance", "Curated Intercity Route Benchmark"),
-                "verification_status": "VERIFIED",
+                "verification_status": "VERIFIED" if is_verified else "ESTIMATED",
                 "nearest_railhead": verified_route.get("nearest_railhead"),
                 "nearest_airport": verified_route.get("nearest_airport"),
             }
@@ -191,21 +268,27 @@ class IntercityTransportService:
             # Fallback to Great-Circle estimation if coordinates known or approximate
             if origin_coords:
                 air_distance_km = self.haversine_distance_km(origin_coords[0], origin_coords[1], dest_lat, dest_lon)
-                road_distance_km = round(air_distance_km * self.ROAD_DETOUR_FACTOR, 1)
+                road_distance_km = None if not road_from_mainland else round(air_distance_km * self.ROAD_DETOUR_FACTOR, 1)
             else:
-                # Default generic regional distance proxy if origin coordinates are completely unknown
                 air_distance_km = 350.0
-                road_distance_km = round(air_distance_km * self.ROAD_DETOUR_FACTOR, 1)
+                road_distance_km = None if not road_from_mainland else round(air_distance_km * self.ROAD_DETOUR_FACTOR, 1)
 
-            rail_available = road_distance_km >= 60.0
-            rail_distance_km = round(road_distance_km * 1.05, 1) if rail_available else None
-            flight_available = air_distance_km >= 250.0
+            road_available = road_from_mainland and road_distance_km is not None
+            rail_available = rail_from_mainland and road_available and (road_distance_km >= 60.0)
+            rail_distance_km = round(road_distance_km * 1.05, 1) if (rail_available and road_distance_km is not None) else None
+            flight_available = is_island or (air_distance_km >= 250.0)
             boat_available = False
-            boat_notes = f"Inland or unverified corridor: No commercial passenger ferry route cataloged between {origin_display} and {dest_name}."
+            if is_island:
+                boat_notes = dest_profile.get(
+                    "waterway_notes",
+                    f"Island destination: passenger ships operate primarily from Chennai, Kolkata, and Visakhapatnam ports rather than {origin_display}.",
+                )
+            else:
+                boat_notes = f"Inland or unverified corridor: No commercial passenger ferry route cataloged between {origin_display} and {dest_name}."
             route_provenance = {
-                "source": "Haversine Great-Circle calculation with regional winding coefficient (1.30x)",
+                "source": "Haversine Great-Circle calculation with regional winding coefficient (1.30x)" if road_available else "Island Great-Circle air distance (no mainland road/rail link)",
                 "verification_status": "ESTIMATED",
-                "estimation_assumption": "Straight-line geographic distance scaled by detour factor; live traffic and topography not accounted for.",
+                "estimation_assumption": "Straight-line geographic distance scaled by detour factor; live traffic and topography not accounted for." if road_available else "Island destination reachable from mainland India only by air or passenger shipping.",
             }
 
         # Evaluate all 6 modes
@@ -222,6 +305,7 @@ class IntercityTransportService:
                 road_dist=road_distance_km,
                 rail_dist=rail_distance_km,
                 air_dist=air_distance_km,
+                road_available=road_available,
                 rail_available=rail_available,
                 flight_available=flight_available,
                 boat_available=boat_available,
@@ -274,9 +358,10 @@ class IntercityTransportService:
         party_size: int,
         budget: Optional[float],
         is_verified: bool,
-        road_dist: float,
+        road_dist: Optional[float],
         rail_dist: Optional[float],
         air_dist: Optional[float],
+        road_available: bool,
         rail_available: bool,
         flight_available: bool,
         boat_available: bool,
@@ -286,6 +371,29 @@ class IntercityTransportService:
         """Evaluate a single transportation mode against route parameters."""
         rate_meta = self.rates.get(mode_key, {})
         status = VerificationStatusEnum.VERIFIED if is_verified else VerificationStatusEnum.ESTIMATED
+
+        # Road-mode island/unavailable guard (car, bike, bus)
+        if mode_key in ("car", "bike", "bus") and (not road_available or road_dist is None):
+            mode_enum = {"car": TransportModeEnum.CAR, "bike": TransportModeEnum.BIKE, "bus": TransportModeEnum.BUS}[mode_key]
+            mode_label = {"car": "Private Car / Cab", "bike": "Motorcycle / Touring Bike", "bus": "Intercity Bus"}[mode_key]
+            return IntercityOptionSchema(
+                transport_mode=mode_enum,
+                mode_name=mode_label,
+                origin=origin_name,
+                destination=dest_name,
+                is_available=False,
+                unavailability_reason=f"No direct road connection links {origin_name} and {dest_name} (island or non-road corridor). Use air travel or passenger shipping where operated.",
+                distance_km=None,
+                distance_type="unavailable",
+                group_suitability_score=0.0,
+                group_suitability_label="Unavailable",
+                group_suitability_notes="Road access unavailable between selected endpoints.",
+                score=0.0,
+                rank=6,
+                recommendation_reason="Road connection unavailable for this corridor.",
+                verification_status=VerificationStatusEnum.UNAVAILABLE,
+                data_provenance={**route_provenance, "mode_benchmark": rate_meta.get("provenance", {})},
+            )
 
         # CAR
         if mode_key == "car":
@@ -574,9 +682,10 @@ class IntercityTransportService:
             per_km_pax = rate_meta.get("per_km_per_person_rate", 3.8)
             base_pax = rate_meta.get("base_fare_per_person", 350.0)
 
-            cost_per_person = round(base_pax + road_dist * per_km_pax, 2)
+            sea_dist = road_dist if road_dist is not None else (round(air_dist * 1.15, 1) if air_dist else 500.0)
+            cost_per_person = round(base_pax + sea_dist * per_km_pax, 2)
             total_cost = round(cost_per_person * party_size, 2)
-            duration = round((road_dist / speed) + 1.0, 1)
+            duration = round((sea_dist / speed) + 1.0, 1)
 
             return IntercityOptionSchema(
                 transport_mode=TransportModeEnum.BOAT,
@@ -584,8 +693,8 @@ class IntercityTransportService:
                 origin=origin_name,
                 destination=dest_name,
                 is_available=True,
-                distance_km=road_dist,
-                distance_type="verified_waterway" if is_verified else "estimated_waterway",
+                distance_km=sea_dist,
+                distance_type="verified_waterway" if (is_verified and road_dist is not None) else "estimated_waterway",
                 estimated_duration_hours=duration,
                 estimated_cost_per_person=cost_per_person,
                 estimated_total_cost=total_cost,

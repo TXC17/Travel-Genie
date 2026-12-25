@@ -44,10 +44,10 @@ export const Footer: React.FC = () => {
               Curated Scope
             </h4>
             <ul className="space-y-2 text-xs text-slate-600 dark:text-neutral-400 font-medium">
-              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Dandeli (Eco-Adventure)</li>
-              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Coorg (Nature & Coffee)</li>
-              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Hampi (UNESCO Heritage)</li>
-              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Goa (Coastal & Heritage)</li>
+              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">36 Indian Destinations</li>
+              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Metros, Heritage &amp; Spiritual Hubs</li>
+              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Himalayas, Hill Stations &amp; Wildlife</li>
+              <li className="hover:text-amber-800 dark:hover:text-amber-300 transition-colors">Coastal Retreats &amp; Andaman Islands</li>
             </ul>
           </div>
         </div>

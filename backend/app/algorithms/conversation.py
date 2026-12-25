@@ -4,8 +4,10 @@ Integrates Google Gemini with robust deterministic rule-based fallback.
 Ensures Gemini is isolated to constraint parsing and factual explanation without altering deterministic results.
 """
 
+import os
 import re
 import json
+from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 from app.core.config import settings
 from app.schemas.chat import (
@@ -22,19 +24,31 @@ class ConversationalEngine:
     and deterministic template generation when Gemini is unavailable or unconfigured.
     """
 
-    KNOWN_DESTINATIONS = {
+    KNOWN_DESTINATIONS: Dict[str, List[str]] = {
         "hampi": ["hampi", "vijayanagara", "unesco hampi"],
         "coorg": ["coorg", "kodagu", "madikeri"],
         "dandeli": ["dandeli", "kali river", "dandeli jungle"],
         "goa": ["goa", "north goa", "south goa", "panaji", "calangute", "baga", "anjuna", "candolim"],
     }
+    DESTINATION_NAMES: Dict[str, str] = {
+        "hampi": "Hampi",
+        "coorg": "Coorg",
+        "dandeli": "Dandeli",
+        "goa": "Goa",
+    }
 
     INTEREST_KEYWORDS = {
-        "heritage": ["heritage", "history", "historical", "ancient", "monument", "temple", "ruins", "architecture", "fort", "church"],
-        "nature": ["nature", "scenic", "waterfall", "coffee", "plantation", "greenery", "hills", "reservoir", "lake", "forest"],
-        "adventure": ["adventure", "rafting", "kayaking", "trekking", "trek", "safari", "wildlife", "camping", "water sports", "scuba"],
-        "religious": ["religious", "temple", "spiritual", "pilgrimage", "shrine", "sacred", "church"],
-        "beach": ["beach", "sea", "ocean", "coastal", "sand", "sunset"],
+        "heritage": ["heritage", "history", "historical", "ancient", "monument", "temple", "ruins", "architecture", "fort", "church", "palace", "museum", "unesco"],
+        "nature": ["nature", "scenic", "waterfall", "coffee", "plantation", "greenery", "hills", "reservoir", "lake", "forest", "mountain", "valley", "garden", "backwater", "backwaters"],
+        "adventure": ["adventure", "rafting", "kayaking", "trekking", "trek", "safari", "wildlife", "camping", "water sports", "scuba", "snow", "pass"],
+        "religious": ["religious", "temple", "spiritual", "pilgrimage", "shrine", "sacred", "church", "monastery", "ghat", "aarti", "mosque", "cathedral", "stupa"],
+        "beach": ["beach", "beaches", "sea", "ocean", "coastal", "sand", "sunset", "island", "cove"],
+        "food": ["food", "street food", "biryani", "kulcha", "jigarthanda", "dining", "cuisine", "cafe", "cafes", "market", "night market"],
+        "wildlife": ["wildlife", "national park", "zoo", "tiger", "bird", "birds", "sanctuary", "safari"],
+        "culture": ["culture", "cultural", "art", "gallery", "galleries", "craft", "crafts", "heritage walk", "artisan", "potters"],
+        "wellness": ["wellness", "yoga", "meditation", "ashram", "retreat", "ayurveda", "relax", "spa"],
+        "science": ["science", "observatory", "planetarium", "submarine", "aircraft", "maritime"],
+        "modern": ["modern", "skyline", "bridge", "nightlife", "promenade", "riverfront"],
     }
 
     NUMBER_WORDS = {
@@ -66,6 +80,57 @@ class ConversationalEngine:
     def __init__(self):
         self.api_key = settings.GEMINI_API_KEY
         self.model_name = settings.GEMINI_MODEL
+        self._load_canonical_destinations()
+
+    def _load_canonical_destinations(self) -> None:
+        """Dynamically load all canonical destinations & aliases from data/."""
+        base_dir = Path(__file__).resolve().parent.parent.parent
+        data_dir = base_dir.parent / "data" if (base_dir.parent / "data").exists() else base_dir / "data"
+        aliases_path = data_dir / "destination_aliases.json"
+        dests_path = data_dir / "destinations.json"
+        dest_map: Dict[str, List[str]] = dict(self.KNOWN_DESTINATIONS)
+        name_map: Dict[str, str] = dict(self.DESTINATION_NAMES)
+        if dests_path.is_file():
+            try:
+                with open(dests_path, "r", encoding="utf-8") as f:
+                    for d in json.load(f):
+                        did = d["id"].lower()
+                        dname = d["name"]
+                        name_map[did] = dname
+                        dest_map.setdefault(did, [])
+                        if dname.lower() not in dest_map[did]:
+                            dest_map[did].append(dname.lower())
+                        if did not in dest_map[did]:
+                            dest_map[did].append(did)
+            except Exception:
+                pass
+        if aliases_path.is_file():
+            try:
+                with open(aliases_path, "r", encoding="utf-8") as f:
+                    for raw_id, meta in json.load(f).items():
+                        did = raw_id.lower()
+                        if meta.get("name"):
+                            name_map[did] = meta["name"]
+                        dest_map.setdefault(did, [])
+                        for alias in meta.get("aliases", []):
+                            al = alias.lower().strip()
+                            if al and al not in dest_map[did]:
+                                dest_map[did].append(al)
+            except Exception:
+                pass
+        self.KNOWN_DESTINATIONS = dest_map
+        self.DESTINATION_NAMES = name_map
+        # Pre-compute longest-first matching list so multi-word aliases win cleanly
+        self._sorted_alias_pairs: List[Tuple[str, str]] = sorted(
+            [(alias, did) for did, aliases in self.KNOWN_DESTINATIONS.items() for alias in aliases],
+            key=lambda x: len(x[0]),
+            reverse=True,
+        )
+
+    def _display_name(self, dest_id: Optional[str]) -> Optional[str]:
+        if not dest_id:
+            return None
+        return self.DESTINATION_NAMES.get(dest_id.lower(), dest_id.replace("_", " ").title())
 
     def is_greeting(self, text: str) -> bool:
         """Check if message contains or is a greeting."""
@@ -92,10 +157,15 @@ class ConversationalEngine:
         text_lower = text.lower().strip()
         has_greeting = self.is_greeting(text_lower)
 
-        # 1. Extract Destination
+        # 1. Extract Destination (longest alias match first across all canonical destinations)
         detected_dest_id = None
-        for dest_id, aliases in self.KNOWN_DESTINATIONS.items():
-            if any(re.search(r"\b" + re.escape(alias) + r"\b", text_lower) for alias in aliases):
+        alias_pairs = getattr(self, "_sorted_alias_pairs", None) or sorted(
+            [(a, did) for did, aliases in self.KNOWN_DESTINATIONS.items() for a in aliases],
+            key=lambda x: len(x[0]),
+            reverse=True,
+        )
+        for alias, dest_id in alias_pairs:
+            if re.search(r"\b" + re.escape(alias) + r"\b", text_lower):
                 detected_dest_id = dest_id
                 break
 
@@ -218,21 +288,24 @@ class ConversationalEngine:
         if not duration_days:
             missing.append("duration_days")
 
+        dest_count = len(self.KNOWN_DESTINATIONS)
+        dest_hint = f"any of our {dest_count} Indian destinations (e.g., Hampi, Mumbai, Jaipur, Varanasi, Leh, Puducherry, Goa, or Coorg)"
+        detected_label = self._display_name(detected_dest_id)
         clarification = None
         if has_greeting and "destination" in missing and "duration_days" in missing:
-            clarification = "Hello! 👋 Welcome to Travel Genie. Which destination would you like to explore (Hampi, Coorg, Dandeli, or Goa), and for how many days?"
+            clarification = f"Hello! 👋 Welcome to Travel Genie. Which destination would you like to explore — {dest_hint} — and for how many days?"
         elif has_greeting and "duration_days" in missing and detected_dest_id:
-            clarification = f"Hello! 👋 How many days would you like to spend in {detected_dest_id.title()}?"
+            clarification = f"Hello! 👋 How many days would you like to spend in {detected_label}?"
         elif "destination" in missing and "duration_days" in missing:
-            clarification = "Which destination would you like to visit (Hampi, Coorg, Dandeli, or Goa), and for how many days?"
+            clarification = f"Which destination would you like to visit ({dest_hint}), and for how many days?"
         elif "destination" in missing:
-            clarification = f"Which destination would you like to plan for (Hampi, Coorg, Dandeli, or Goa) for your {duration_days}-day trip?"
+            clarification = f"Which destination would you like to plan for ({dest_hint}) for your {duration_days}-day trip?"
         elif "duration_days" in missing:
-            clarification = f"How many days would you like to spend in {detected_dest_id.title()}?"
+            clarification = f"How many days would you like to spend in {detected_label}?"
 
         return ExtractedTripConstraintsSchema(
             destination_id=detected_dest_id,
-            destination_name=detected_dest_id.title() if detected_dest_id else None,
+            destination_name=detected_label,
             duration_days=duration_days,
             total_budget=budget,
             party_size=party_size,
@@ -270,23 +343,26 @@ class ConversationalEngine:
             if not merged_duration:
                 missing.append("duration_days")
 
+            dest_count = len(self.KNOWN_DESTINATIONS)
+            dest_hint = f"any of our {dest_count} Indian destinations (e.g., Hampi, Mumbai, Jaipur, Varanasi, Leh, Puducherry, Goa, or Coorg)"
+            merged_label = self._display_name(merged_dest)
             clarification = None
             if "destination" in missing and "duration_days" in missing:
                 if has_greeting:
-                    clarification = "Hello! 👋 Welcome to Travel Genie. Which destination would you like to explore (Hampi, Coorg, Dandeli, or Goa), and for how many days?"
+                    clarification = f"Hello! 👋 Welcome to Travel Genie. Which destination would you like to explore — {dest_hint} — and for how many days?"
                 else:
-                    clarification = "Which destination would you like to explore (Hampi, Coorg, Dandeli, or Goa), and for how many days?"
+                    clarification = f"Which destination would you like to explore ({dest_hint}), and for how many days?"
             elif "destination" in missing:
-                clarification = f"Which destination would you like to explore (Hampi, Coorg, Dandeli, or Goa) for your {merged_duration}-day trip?"
+                clarification = f"Which destination would you like to explore ({dest_hint}) for your {merged_duration}-day trip?"
             elif "duration_days" in missing:
                 if has_greeting:
-                    clarification = f"Hello! 👋 How many days will you be staying in {merged_dest.title()}?"
+                    clarification = f"Hello! 👋 How many days will you be staying in {merged_label}?"
                 else:
-                    clarification = f"How many days will you be staying in {merged_dest.title()}?"
+                    clarification = f"How many days will you be staying in {merged_label}?"
 
             return ExtractedTripConstraintsSchema(
                 destination_id=merged_dest,
-                destination_name=merged_dest.title() if merged_dest else None,
+                destination_name=merged_label,
                 duration_days=merged_duration,
                 total_budget=merged_budget,
                 party_size=merged_party,
@@ -334,13 +410,13 @@ class ConversationalEngine:
 
             lines.append("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
 
-        dest_title = itinerary.destination_id.title()
+        dest_title = self._display_name(itinerary.destination_id) or itinerary.destination_id.replace("_", " ").title()
         lines.append(f"✨ 📍 **{dest_title} — {itinerary.total_days}-Day Optimized Itinerary** 🌴")
         lines.append(
             f"🎯 **{itinerary.total_scheduled_attractions} Sightseeing Visits** across **{itinerary.total_days} Days**\n"
-            f"🚗 **Transit**: {itinerary.total_travel_distance_km:.1f} km road travel ({itinerary.total_travel_duration_hours:.2f}h transit | {itinerary.total_sightseeing_duration_hours:.1f}h sightseeing)\n"
+            f"🚗 **Transit**: {itinerary.total_travel_distance_km:.1f} km road travel estimate (1.30x detour factor; {itinerary.total_travel_duration_hours:.2f}h transit | {itinerary.total_sightseeing_duration_hours:.1f}h sightseeing)\n"
             f"⚡ **Route Optimization**: **{itinerary.aggregate_distance_reduction_pct:.1f}% Distance Reduction** via OR-Tools TSP\n"
-            f"💰 **Total Estimated Trip Cost**: **₹{itinerary.total_estimated_cost:,.2f}**"
+            f"💰 **Estimated Sightseeing & Local Transit Cost**: **₹{itinerary.total_estimated_cost:,.2f}** (excludes accommodation & intercity transport)"
         )
 
         # Summary of days
@@ -368,7 +444,12 @@ class ConversationalEngine:
                     f"  🚗 *Depart from {day.accommodation_origin_leg.from_attraction_name}* ➔ {day.accommodation_origin_leg.to_attraction_name} ({day.accommodation_origin_leg.distance_km:.1f} km | {int(round(day.accommodation_origin_leg.travel_time_hours * 60))} min)"
                 )
             for item in day.items:
-                notes = f"🎟️ Fee: ₹{item.item_admission_fee:.0f}" if item.item_admission_fee > 0 else "🎟️ Free Entry"
+                if item.admission_fee_status == "unknown" or item.item_admission_fee is None:
+                    notes = "🎟️ Entry Fee: Unverified"
+                elif item.item_admission_fee > 0:
+                    notes = f"🎟️ Fee: ₹{item.item_admission_fee:.0f}"
+                else:
+                    notes = "🎟️ Free Entry"
                 lines.append(
                     f"  {item.visit_order}. 🏛️ **{item.attraction.name}** [{item.arrival_time} - {item.departure_time}] ({notes})"
                 )

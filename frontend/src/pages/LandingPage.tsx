@@ -44,6 +44,8 @@ export const LandingPage: React.FC = () => {
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<number>(11); // November default
   const [seasonalData, setSeasonalData] = useState<SeasonalComparisonResponse | null>(null);
+  const [showAllDestinations, setShowAllDestinations] = useState<boolean>(false);
+  const [landingSearch, setLandingSearch] = useState<string>('');
 
   useEffect(() => {
     loadData();
@@ -215,9 +217,49 @@ export const LandingPage: React.FC = () => {
           </div>
         )}
 
+        {/* Destination Search & Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <input
+            type="text"
+            value={landingSearch}
+            onChange={(e) => setLandingSearch(e.target.value)}
+            placeholder={`Search all ${destinations.length} destinations by city or state...`}
+            aria-label="Search destinations"
+            className="flex-1 max-w-md px-4 py-2 rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button
+            type="button"
+            onClick={() => setShowAllDestinations((v) => !v)}
+            className="liquid-btn px-4 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 dark:bg-neutral-900 dark:hover:bg-neutral-800 border border-slate-300 dark:border-neutral-700 text-xs font-extrabold text-slate-800 dark:text-neutral-200 cursor-pointer shrink-0"
+          >
+            {showAllDestinations
+              ? 'Show Top 8 Destinations'
+              : `Explore All ${destinations.length} Destinations`}
+          </button>
+        </div>
+
         {/* Destination Comparison Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {destinations.map((dest) => {
+          {(() => {
+            const rankedIds = new Map(
+              (seasonalData?.destinations_ranked || []).map((c, i) => [c.destination_id, i])
+            );
+            const sorted = [...destinations].sort((a, b) => {
+              const ia = rankedIds.has(a.id) ? rankedIds.get(a.id)! : 999;
+              const ib = rankedIds.has(b.id) ? rankedIds.get(b.id)! : 999;
+              return ia - ib;
+            });
+            const q = landingSearch.trim().toLowerCase();
+            const filtered = q
+              ? sorted.filter(
+                  (d) =>
+                    d.name.toLowerCase().includes(q) ||
+                    d.state.toLowerCase().includes(q) ||
+                    d.id.toLowerCase().includes(q)
+                )
+              : sorted;
+            return showAllDestinations || q ? filtered : filtered.slice(0, 8);
+          })().map((dest) => {
             const comp = seasonalData?.destinations_ranked?.find((c) => c.destination_id === dest.id);
             const isTop = seasonalData?.destinations_ranked?.[0]?.destination_id === dest.id;
             const destMeta = DESTINATION_META[dest.id.toLowerCase()] || { emoji: '📍', badgeColor: 'bg-emerald-100 text-emerald-800' };

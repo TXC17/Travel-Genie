@@ -2,8 +2,8 @@
 Destination and Seasonal Analytics Endpoints.
 """
 
-from typing import List
-from fastapi import APIRouter, Depends
+from typing import List, Optional
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.database.session import get_db
 from app.schemas.destination import (
@@ -17,11 +17,15 @@ router = APIRouter(prefix="/destinations", tags=["Destinations"])
 
 
 @router.get("", response_model=List[DestinationResponse])
-def get_destinations(db: Session = Depends(get_db)):
+def get_destinations(
+    q: Optional[str] = Query(None, description="Search destinations by name, state, or alias"),
+    state: Optional[str] = Query(None, description="Filter by state or Union Territory"),
+    db: Session = Depends(get_db),
+):
     """
-    List all supported tourist destinations.
+    List all supported tourist destinations (supports search & state filtering).
     """
-    return DestinationService.get_all_destinations(db)
+    return DestinationService.get_all_destinations(db, search_query=q, state=state)
 
 
 @router.get("/{destination_id}", response_model=DestinationDetailResponse)

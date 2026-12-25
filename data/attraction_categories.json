@@ -28,5 +28,41 @@
     "name": "Culture & Spiritual Sites",
     "description": "Active temples, monasteries, historic churches, and cultural artisan villages.",
     "icon_name": "Church"
+  },
+  {
+    "id": "culture",
+    "name": "Arts, Museums & Local Culture",
+    "description": "Galleries, museums, craft quarters, heritage neighborhoods, and living cultural traditions.",
+    "icon_name": "Palette"
+  },
+  {
+    "id": "wildlife",
+    "name": "Wildlife & National Parks",
+    "description": "National parks, bird sanctuaries, zoological gardens, and guided wildlife reserve safaris.",
+    "icon_name": "Binoculars"
+  },
+  {
+    "id": "food",
+    "name": "Culinary & Food Experiences",
+    "description": "Regional cuisine districts, night food markets, street food trails, and culinary heritage.",
+    "icon_name": "Utensils"
+  },
+  {
+    "id": "science",
+    "name": "Science, Museums & Maritime",
+    "description": "Observatories, science centers, submarine/aircraft museums, and technical heritage.",
+    "icon_name": "Atom"
+  },
+  {
+    "id": "modern",
+    "name": "Modern Architecture & Urban Life",
+    "description": "Contemporary skylines, waterfront promenades, modernist landmarks, and lively city districts.",
+    "icon_name": "Building2"
+  },
+  {
+    "id": "wellness",
+    "name": "Wellness, Yoga & Retreats",
+    "description": "Yoga centers, meditation spaces, serene retreats, and holistic wellness experiences.",
+    "icon_name": "HeartHandshake"
   }
 ]

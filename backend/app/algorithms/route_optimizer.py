@@ -395,7 +395,9 @@ class IntraDayRouteOptimizer:
         for order_idx, node_idx in enumerate(sequence, start=1):
             attr = attractions[node_idx]
             visit_dur = max(0.5, float(attr.average_visit_duration or 1.5))
-            if attr.entry_fee is None:
+            attr_prov = getattr(attr, "provenance", None) or {}
+            is_fee_unknown = (attr.entry_fee is None) or (attr_prov.get("entry_fee_status") == "unknown")
+            if is_fee_unknown:
                 adm_fee = 0.0
                 fee_status = "unknown"
                 is_fee_ver = False
@@ -404,13 +406,13 @@ class IntraDayRouteOptimizer:
             elif attr.entry_fee == 0.0:
                 adm_fee = 0.0
                 fee_status = "free"
-                is_fee_ver = bool(getattr(attr, "is_verified", False) or False)
+                is_fee_ver = bool(attr_prov.get("fee_verified") or getattr(attr, "is_verified", False) or False)
                 item_fee = 0.0
                 group_fee = 0.0
             else:
                 adm_fee = float(attr.entry_fee)
                 fee_status = "paid"
-                is_fee_ver = bool(getattr(attr, "is_verified", False) or False)
+                is_fee_ver = bool(attr_prov.get("fee_verified") or getattr(attr, "is_verified", False) or False)
                 item_fee = round(adm_fee, 2)
                 group_fee = round(adm_fee * party_size, 2)
 
@@ -494,6 +496,17 @@ class IntraDayRouteOptimizer:
                 )
                 return False, [], [], {}, violation_msg, None, None
 
+            visit_note_parts = [
+                f"Recommended visit window {self.format_hours_to_time(start_visit_hours)} - {self.format_hours_to_time(departure_hours)}"
+            ]
+            if attr_prov.get("is_routable") is False:
+                visit_note_parts.append("Area anchor experience — specific venue chosen by traveler.")
+            if attr_prov.get("permit_required"):
+                visit_note_parts.append(attr_prov.get("permit_notes") or "Advance permit required.")
+            if attr_prov.get("seasonal_closure"):
+                visit_note_parts.append(f"Seasonal note: {attr_prov['seasonal_closure']}")
+            if attr_prov.get("weekly_closure"):
+                visit_note_parts.append(f"Closure note: {attr_prov['weekly_closure']}")
             items.append(
                 ScheduledVisitItemSchema(
                     attraction=attr,
@@ -509,8 +522,8 @@ class IntraDayRouteOptimizer:
                     is_fee_verified=is_fee_ver,
                     waiting_time_hours=round(waiting_time, 3),
                     crowd_estimate_score=round(float(attr.popularity_score or 0.5), 2),
-                    crowd_level="High" if (attr.popularity_score or 0.5) > 0.8 else "Moderate",
-                    visit_notes=f"Recommended visit window {self.format_hours_to_time(start_visit_hours)} - {self.format_hours_to_time(departure_hours)}",
+                    crowd_level="Not measured" if (attr.crowd_heuristics or {}).get("status") == "not_measured" else ("High" if (attr.popularity_score or 0.5) > 0.8 else "Moderate"),
+                    visit_notes=" | ".join(visit_note_parts),
                 )
             )
 

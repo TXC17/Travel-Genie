@@ -14,12 +14,30 @@
     "opening_time": "09:00:00",
     "closing_time": "17:00:00",
     "best_time_to_visit": "Morning (09:30 AM)",
-    "tags": ["nature", "waterfall", "coffee_plantation", "photography"],
+    "tags": [
+      "nature",
+      "waterfall",
+      "coffee_plantation",
+      "photography"
+    ],
     "seasonal_scores": {
-      "1": 0.90, "2": 0.85, "3": 0.70, "4": 0.60, "5": 0.65,
-      "6": 0.85, "7": 0.95, "8": 0.95, "9": 1.00, "10": 0.95, "11": 0.95, "12": 0.90
+      "1": 0.9,
+      "2": 0.85,
+      "3": 0.7,
+      "4": 0.6,
+      "5": 0.65,
+      "6": 0.85,
+      "7": 0.95,
+      "8": 0.95,
+      "9": 1.0,
+      "10": 0.95,
+      "11": 0.95,
+      "12": 0.9
     },
-    "crowd_heuristics": { "weekday_factor": 0.8, "weekend_factor": 1.6 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.8,
+      "weekend_factor": 1.6
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Node / Madikeri District GIS Survey",
       "timings_source": "Abbey Falls Entry Checkpoint Gate",
@@ -37,8 +55,8 @@
     "name": "Raja's Seat Sunset Point & Gardens",
     "category": "nature",
     "description": "Historic brick and mortar pavilion atop a hillock where Kodagu kings observed dramatic sunsets across rolling mist-clad valleys.",
-    "latitude": 12.4180,
-    "longitude": 75.7360,
+    "latitude": 12.418,
+    "longitude": 75.736,
     "average_visit_duration": 1.5,
     "entry_fee": 25.0,
     "popularity_score": 0.94,
@@ -46,12 +64,31 @@
     "opening_time": "06:00:00",
     "closing_time": "20:00:00",
     "best_time_to_visit": "Sunset (05:30 PM)",
-    "tags": ["nature", "sunset", "heritage", "gardens", "viewpoint"],
+    "tags": [
+      "nature",
+      "sunset",
+      "heritage",
+      "gardens",
+      "viewpoint"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.85, "4": 0.80, "5": 0.75,
-      "6": 0.60, "7": 0.50, "8": 0.55, "9": 0.80, "10": 0.90, "11": 0.95, "12": 1.00
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.85,
+      "4": 0.8,
+      "5": 0.75,
+      "6": 0.6,
+      "7": 0.5,
+      "8": 0.55,
+      "9": 0.8,
+      "10": 0.9,
+      "11": 0.95,
+      "12": 1.0
     },
-    "crowd_heuristics": { "weekday_factor": 0.7, "weekend_factor": 1.5 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.7,
+      "weekend_factor": 1.5
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Landmark Benchmark Madikeri",
       "timings_source": "Department of Horticulture Madikeri",
@@ -69,8 +106,8 @@
     "name": "Dubare Elephant Camp",
     "category": "adventure",
     "description": "Eco-tourism elephant training camp on the banks of River Kaveri where visitors can observe elephant bathing and feeding sessions.",
-    "latitude": 12.3680,
-    "longitude": 75.9050,
+    "latitude": 12.368,
+    "longitude": 75.905,
     "average_visit_duration": 2.5,
     "entry_fee": 100.0,
     "popularity_score": 0.95,
@@ -78,12 +115,31 @@
     "opening_time": "09:00:00",
     "closing_time": "17:30:00",
     "best_time_to_visit": "Morning Bathing Session (09:00 AM - 11:30 AM)",
-    "tags": ["wildlife", "adventure", "elephants", "river", "family"],
+    "tags": [
+      "wildlife",
+      "adventure",
+      "elephants",
+      "river",
+      "family"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.85, "4": 0.70, "5": 0.65,
-      "6": 0.40, "7": 0.30, "8": 0.40, "9": 0.75, "10": 0.90, "11": 0.95, "12": 1.00
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.85,
+      "4": 0.7,
+      "5": 0.65,
+      "6": 0.4,
+      "7": 0.3,
+      "8": 0.4,
+      "9": 0.75,
+      "10": 0.9,
+      "11": 0.95,
+      "12": 1.0
     },
-    "crowd_heuristics": { "weekday_factor": 0.8, "weekend_factor": 1.8 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.8,
+      "weekend_factor": 1.8
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Geographic Node Dubare Camp",
       "timings_source": "Jungle Lodges & Resorts / Karnataka Forest Dept Notice",
@@ -102,7 +158,7 @@
     "category": "culture_religious",
     "description": "Largest teaching center of the Nyingma lineage of Tibetan Buddhism in the world, featuring 40-foot gilded statues of Buddha Shakyamuni.",
     "latitude": 12.4286,
-    "longitude": 75.9650,
+    "longitude": 75.965,
     "average_visit_duration": 2.0,
     "entry_fee": 0.0,
     "popularity_score": 0.97,
@@ -110,12 +166,30 @@
     "opening_time": "09:00:00",
     "closing_time": "18:00:00",
     "best_time_to_visit": "Afternoon Prayer (01:00 PM)",
-    "tags": ["culture_religious", "buddhism", "architecture", "spiritual"],
+    "tags": [
+      "culture_religious",
+      "buddhism",
+      "architecture",
+      "spiritual"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.95, "3": 0.90, "4": 0.80, "5": 0.75,
-      "6": 0.70, "7": 0.70, "8": 0.75, "9": 0.85, "10": 0.90, "11": 0.95, "12": 1.00
+      "1": 0.95,
+      "2": 0.95,
+      "3": 0.9,
+      "4": 0.8,
+      "5": 0.75,
+      "6": 0.7,
+      "7": 0.7,
+      "8": 0.75,
+      "9": 0.85,
+      "10": 0.9,
+      "11": 0.95,
+      "12": 1.0
     },
-    "crowd_heuristics": { "weekday_factor": 0.7, "weekend_factor": 1.5 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.7,
+      "weekend_factor": 1.5
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Node Bylakuppe Tibetan Settlement",
       "timings_source": "Namdroling Monastery Trust Gate Schedule",
@@ -134,7 +208,7 @@
     "category": "heritage",
     "description": "17th-century palace-fort originally built by Mudduraja and rebuilt in granite by Tipu Sultan with historic stone elephants and district museum.",
     "latitude": 12.4215,
-    "longitude": 75.7390,
+    "longitude": 75.739,
     "average_visit_duration": 1.5,
     "entry_fee": 25.0,
     "popularity_score": 0.86,
@@ -142,12 +216,30 @@
     "opening_time": "10:00:00",
     "closing_time": "17:30:00",
     "best_time_to_visit": "Morning (10:30 AM)",
-    "tags": ["heritage", "fort", "museum", "history"],
+    "tags": [
+      "heritage",
+      "fort",
+      "museum",
+      "history"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.85, "4": 0.75, "5": 0.70,
-      "6": 0.65, "7": 0.60, "8": 0.65, "9": 0.80, "10": 0.90, "11": 0.95, "12": 0.95
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.85,
+      "4": 0.75,
+      "5": 0.7,
+      "6": 0.65,
+      "7": 0.6,
+      "8": 0.65,
+      "9": 0.8,
+      "10": 0.9,
+      "11": 0.95,
+      "12": 0.95
     },
-    "crowd_heuristics": { "weekday_factor": 0.6, "weekend_factor": 1.3 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.6,
+      "weekend_factor": 1.3
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Archaeological Benchmark Madikeri",
       "timings_source": "State Department of Archaeology & Museums Karnataka",
@@ -165,8 +257,8 @@
     "name": "Mandalpatti Peak Viewpoint",
     "category": "adventure",
     "description": "Rugged 4000-foot ridge viewpoint in the Pushpagiri wildlife range accessible via adventurous 4x4 off-road jeep trail through cloud forests.",
-    "latitude": 12.5180,
-    "longitude": 75.7480,
+    "latitude": 12.518,
+    "longitude": 75.748,
     "average_visit_duration": 3.0,
     "entry_fee": 50.0,
     "popularity_score": 0.92,
@@ -174,12 +266,31 @@
     "opening_time": "06:00:00",
     "closing_time": "18:00:00",
     "best_time_to_visit": "Sunrise (06:30 AM)",
-    "tags": ["adventure", "jeep_safari", "trekking", "clouds", "nature"],
+    "tags": [
+      "adventure",
+      "jeep_safari",
+      "trekking",
+      "clouds",
+      "nature"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.80, "4": 0.70, "5": 0.60,
-      "6": 0.40, "7": 0.30, "8": 0.40, "9": 0.80, "10": 0.95, "11": 0.95, "12": 1.00
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.8,
+      "4": 0.7,
+      "5": 0.6,
+      "6": 0.4,
+      "7": 0.3,
+      "8": 0.4,
+      "9": 0.8,
+      "10": 0.95,
+      "11": 0.95,
+      "12": 1.0
     },
-    "crowd_heuristics": { "weekday_factor": 0.7, "weekend_factor": 1.6 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.7,
+      "weekend_factor": 1.6
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Pushpagiri Wildlife Sanctuary Landmark",
       "timings_source": "Karnataka Forest Department Checkpost Gate",
@@ -197,8 +308,8 @@
     "name": "Talakaveri & Brahmagiri Hill",
     "category": "culture_religious",
     "description": "Sacred birthplace of the holy River Kaveri nestled in the Brahmagiri hills at 1276m elevation with panoramic Western Ghat vistas.",
-    "latitude": 12.3870,
-    "longitude": 75.4920,
+    "latitude": 12.387,
+    "longitude": 75.492,
     "average_visit_duration": 2.0,
     "entry_fee": 0.0,
     "popularity_score": 0.91,
@@ -206,12 +317,30 @@
     "opening_time": "06:00:00",
     "closing_time": "18:30:00",
     "best_time_to_visit": "Morning (08:00 AM)",
-    "tags": ["culture_religious", "sacred_river", "hills", "panoramic_views"],
+    "tags": [
+      "culture_religious",
+      "sacred_river",
+      "hills",
+      "panoramic_views"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.85, "4": 0.80, "5": 0.70,
-      "6": 0.50, "7": 0.40, "8": 0.45, "9": 0.75, "10": 0.95, "11": 0.95, "12": 0.95
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.85,
+      "4": 0.8,
+      "5": 0.7,
+      "6": 0.5,
+      "7": 0.4,
+      "8": 0.45,
+      "9": 0.75,
+      "10": 0.95,
+      "11": 0.95,
+      "12": 0.95
     },
-    "crowd_heuristics": { "weekday_factor": 0.7, "weekend_factor": 1.7 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.7,
+      "weekend_factor": 1.7
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Geographic Node Talakaveri Kundike",
       "timings_source": "Talakaveri Temple Trust Official Board",
@@ -229,8 +358,8 @@
     "name": "Iruppu Falls (Lakshmana Tirtha)",
     "category": "nature",
     "description": "Spectacular fresh water cascade originating in the Brahmagiri peak flowing into Lakshmana Tirtha river amidst dense shola forest.",
-    "latitude": 11.9980,
-    "longitude": 75.9920,
+    "latitude": 11.998,
+    "longitude": 75.992,
     "average_visit_duration": 2.5,
     "entry_fee": 50.0,
     "popularity_score": 0.88,
@@ -238,12 +367,30 @@
     "opening_time": "08:00:00",
     "closing_time": "17:30:00",
     "best_time_to_visit": "Morning (09:00 AM)",
-    "tags": ["nature", "waterfall", "trekking", "forest"],
+    "tags": [
+      "nature",
+      "waterfall",
+      "trekking",
+      "forest"
+    ],
     "seasonal_scores": {
-      "1": 0.90, "2": 0.80, "3": 0.65, "4": 0.50, "5": 0.55,
-      "6": 0.80, "7": 0.95, "8": 0.95, "9": 1.00, "10": 0.95, "11": 0.95, "12": 0.90
+      "1": 0.9,
+      "2": 0.8,
+      "3": 0.65,
+      "4": 0.5,
+      "5": 0.55,
+      "6": 0.8,
+      "7": 0.95,
+      "8": 0.95,
+      "9": 1.0,
+      "10": 0.95,
+      "11": 0.95,
+      "12": 0.9
     },
-    "crowd_heuristics": { "weekday_factor": 0.6, "weekend_factor": 1.4 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.6,
+      "weekend_factor": 1.4
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Node / Brahmagiri Forest Boundary",
       "timings_source": "Karnataka Forest Department Kutta Checkpost",
@@ -261,21 +408,40 @@
     "name": "Tadiandamol Peak Trek",
     "category": "adventure",
     "description": "Highest peak in Kodagu district at 1748m elevation, featuring a scenic trek across shola grasslands and mist valleys.",
-    "latitude": 12.2130,
-    "longitude": 75.6070,
+    "latitude": 12.213,
+    "longitude": 75.607,
     "average_visit_duration": 4.5,
     "entry_fee": 50.0,
-    "popularity_score": 0.90,
+    "popularity_score": 0.9,
     "rating": 4.7,
     "opening_time": "06:00:00",
     "closing_time": "16:00:00",
     "best_time_to_visit": "Early Morning (06:30 AM)",
-    "tags": ["adventure", "trekking", "peak", "highest_point", "shola"],
+    "tags": [
+      "adventure",
+      "trekking",
+      "peak",
+      "highest_point",
+      "shola"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.80, "4": 0.60, "5": 0.50,
-      "6": 0.30, "7": 0.20, "8": 0.30, "9": 0.75, "10": 0.90, "11": 0.95, "12": 1.00
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.8,
+      "4": 0.6,
+      "5": 0.5,
+      "6": 0.3,
+      "7": 0.2,
+      "8": 0.3,
+      "9": 0.75,
+      "10": 0.9,
+      "11": 0.95,
+      "12": 1.0
     },
-    "crowd_heuristics": { "weekday_factor": 0.5, "weekend_factor": 1.5 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.5,
+      "weekend_factor": 1.5
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Topographic Node / Survey of India Benchmark",
       "timings_source": "Karnataka Forest Department Eco-Tourism Base Post",
@@ -293,8 +459,8 @@
     "name": "Kaveri Nisargadhama Island",
     "category": "nature",
     "description": "64-acre pristine island formed by River Kaveri, covered with dense bamboo groves, hanging rope bridge, deer park, and treehouses.",
-    "latitude": 12.4430,
-    "longitude": 75.9320,
+    "latitude": 12.443,
+    "longitude": 75.932,
     "average_visit_duration": 2.0,
     "entry_fee": 20.0,
     "popularity_score": 0.89,
@@ -302,12 +468,31 @@
     "opening_time": "09:00:00",
     "closing_time": "17:30:00",
     "best_time_to_visit": "Morning (10:00 AM)",
-    "tags": ["nature", "island", "bamboo", "rope_bridge", "family"],
+    "tags": [
+      "nature",
+      "island",
+      "bamboo",
+      "rope_bridge",
+      "family"
+    ],
     "seasonal_scores": {
-      "1": 0.95, "2": 0.90, "3": 0.85, "4": 0.75, "5": 0.70,
-      "6": 0.60, "7": 0.60, "8": 0.65, "9": 0.80, "10": 0.90, "11": 0.95, "12": 0.95
+      "1": 0.95,
+      "2": 0.9,
+      "3": 0.85,
+      "4": 0.75,
+      "5": 0.7,
+      "6": 0.6,
+      "7": 0.6,
+      "8": 0.65,
+      "9": 0.8,
+      "10": 0.9,
+      "11": 0.95,
+      "12": 0.95
     },
-    "crowd_heuristics": { "weekday_factor": 0.7, "weekend_factor": 1.5 },
+    "crowd_heuristics": {
+      "weekday_factor": 0.7,
+      "weekend_factor": 1.5
+    },
     "provenance": {
       "coordinates_source": "OpenStreetMap Geographic Node Kushalnagar Island",
       "timings_source": "Karnataka Forest Department Eco-Park Gate",
@@ -318,5 +503,75 @@
     },
     "is_verified": true,
     "duration_estimation_method": "curated_empirical_average"
+  },
+  {
+    "id": "coorg_coffee_estate_walk",
+    "destination_id": "coorg",
+    "name": "Guided Coffee Estate Walk (Madikeri Area)",
+    "category": "food",
+    "description": "Local Kodagu coffee plantation walking and tasting experience — specific estate/operator selected by traveler.",
+    "latitude": 12.4244,
+    "longitude": 75.7382,
+    "average_visit_duration": 2.0,
+    "entry_fee": 0.0,
+    "popularity_score": 0.89,
+    "rating": 4.0,
+    "opening_time": null,
+    "closing_time": null,
+    "best_time_to_visit": "Morning",
+    "tags": [
+      "coffee_plantation",
+      "culture",
+      "food",
+      "nature"
+    ],
+    "seasonal_scores": {
+      "1": 0.9,
+      "2": 0.9,
+      "3": 0.5,
+      "4": 0.5,
+      "5": 0.5,
+      "6": 0.5,
+      "7": 0.5,
+      "8": 0.5,
+      "9": 0.5,
+      "10": 0.9,
+      "11": 0.9,
+      "12": 0.9
+    },
+    "crowd_heuristics": {
+      "status": "not_measured",
+      "note": "Live crowd density data unavailable."
+    },
+    "provenance": {
+      "coordinates_source": "OSM / Madikeri district hub area anchor",
+      "verification_status": "COORDINATES_VERIFIED_FEE_UNKNOWN",
+      "entry_fee_status": "unknown",
+      "fee_verified": false,
+      "fee_source": "Official admission fee not verified; confirm locally before visiting.",
+      "timings_source": "Operating hours not verified; confirm locally.",
+      "rating_status": "unavailable",
+      "rating_verified": false,
+      "rating_source": "Verified guest ratings unavailable in open public dataset.",
+      "popularity_source": "Curated prominence heuristic tier (not live footfall data).",
+      "experience_type": "experience",
+      "is_routable": false,
+      "anchor_type": "district_or_area_anchor",
+      "is_excursion": true,
+      "excursion_type": "nearby_excursion",
+      "approx_distance_from_hub_km": 0.0,
+      "subregion": "Madikeri",
+      "permit_required": false,
+      "permit_notes": null,
+      "booking_required": false,
+      "seasonal_closure": null,
+      "weekly_closure": null,
+      "accessibility_notes": null,
+      "verification_date": "2026-12",
+      "workbook_source_url": "https://www.incredibleindia.gov.in/en/karnataka/coorg",
+      "workbook_experience_label": "Guided coffee estate walk"
+    },
+    "is_verified": false,
+    "duration_estimation_method": "curated_heuristic_estimate"
   }
 ]

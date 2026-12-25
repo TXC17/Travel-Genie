@@ -1,0 +1,24 @@
+# Algorithm & Full-Stack Pipeline Integration Report
+
+- **MCDM Recommender (`backend/app/algorithms/recommender.py`):**
+  - Default weights preserved untouched (`0.35 / 0.25 / 0.15 / 0.15 / 0.10`).
+  - Expanded `INTEREST_ALIASES` for workbook terms (`history`, `culinary`, `yoga`, `safari`, `art`, `museum`, `architecture`, `observatory`, `maritime`, etc.) while keeping `"spiritual"` unaliased inside `MCDMRecommender` to preserve exact `test_cosine_interest_similarity` math (`conversation.py` maps `"spiritual" → "religious" → "culture_religious"`).
+  - Neutral prior `0.75` for `entry_fee_status == "unknown"` and `rating_status == "unavailable"`; preserved legacy `rating is None → 0.80` fallback.
+- **Spatial Clustering (`backend/app/algorithms/clustering.py`) & Pipeline (`backend/app/services/pipeline_service.py`):**
+  - Deterministic K-Means++ with AUDIT-09 rebalancing preserved.
+  - Added canonical alias resolution in `optimize_itinerary_plan` AND fixed `generate_itinerary` to persist resolved `dest.id` (discovered during live E2E alias testing with `"panaji"`).
+  - Separated `dedicated_day_excursion` stops (>22 km) onto isolated excursion days on multi-day trips, and deferred (>35 km) excursions on 1-day trips.
+- **OR-Tools Route Optimizer (`backend/app/algorithms/route_optimizer.py`):**
+  - Preserved `search_parameters.time_limit.FromMilliseconds(500)` and `ROAD_WINDING_FACTOR = 1.30`.
+  - Unknown-fee items emit `admission_fee_status="unknown"`, `item_admission_fee=None`, `group_fee=None`.
+  - Appends area-anchor, permit, weekly-closure, and seasonal-closure notices to `visit_notes`.
+  - Marks `crowd_level="Not measured"` when `crowd_heuristics.status == "not_measured"`.
+- **Intercity Transport (`backend/app/services/intercity_transport_service.py`):**
+  - Dynamically loads all 36 canonical destinations, aliases, and origin coordinates from `data/destinations.json` + `data/destination_aliases.json`.
+  - Enforces island/no-road/no-rail rules for **Sri Vijaya Puram (Port Blair)**: `car`/`bike`/`bus`/`train` unavailable; `flight` available (`IXZ`); `boat` available from Chennai, Kolkata, and Visakhapatnam ports.
+- **Accommodation Service (`backend/app/services/accommodation_service.py`):**
+  - Respects `provenance.rating_status == "unavailable"` so placeholder `4.0` DB values are never advertised as verified ratings.
+- **Conversational AI (`backend/app/algorithms/conversation.py` & `backend/app/services/chat_service.py`):**
+  - Dynamically loads all 36 canonical destinations + longest-first alias matching (`Port Blair`, `Bangalore`, `Mysore`, `Pondicherry`, `Ranthambore`, `Madikeri`, `Panaji`, etc.).
+  - Expanded `INTEREST_KEYWORDS` (`food`, `wildlife`, `culture`, `wellness`, `science`, `modern`).
+  - Updated AUDIT-01 cost label to `"Estimated Sightseeing & Local Transit Cost"` and unknown-fee display to `"Entry Fee: Unverified"`.

@@ -274,7 +274,7 @@ def test_recommendation_explainability_attribution(client, db_session):
     response = client.post("/api/v1/recommendations/attractions", json=req)
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
-    assert len(data) == 10  # All 10 Coorg attractions ranked
+    assert len(data) == 11  # All 11 Coorg attractions ranked (10 original + Guided Coffee Estate Walk)
 
     top_item = data[0]
     assert "breakdown" in top_item
@@ -294,7 +294,7 @@ def test_seasonal_comparison_and_alternatives(client, db_session):
     assert data_july["travel_month"] == 7
     assert data_july["travel_month_name"] == "July"
     assert data_july["better_alternatives_available"] is True
-    assert len(data_july["destinations_ranked"]) == 4
+    assert len(data_july["destinations_ranked"]) == 36
 
     # In December (peak winter), Hampi and Goa have optimal conditions
     res_dec = client.get("/api/v1/recommendations/seasonal-compare?travel_month=12&destination_id=hampi")

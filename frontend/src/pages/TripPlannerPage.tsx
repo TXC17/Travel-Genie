@@ -28,10 +28,42 @@ import {
 } from 'lucide-react';
 
 const DESTINATION_META: Record<string, { emoji: string; highlight: string; badgeColor: string }> = {
-  hampi: { emoji: '🏛️', highlight: 'UNESCO Heritage & Ancient Ruins', badgeColor: 'bg-amber-100 text-amber-800' },
-  coorg: { emoji: '☕', highlight: 'Lush Coffee Hills & Waterfalls', badgeColor: 'bg-emerald-100 text-emerald-800' },
-  dandeli: { emoji: '🌲', highlight: 'River Rafting & Wildlife Safari', badgeColor: 'bg-emerald-100 text-emerald-800' },
-  goa: { emoji: '🏖️', highlight: 'Golden Beaches & Portuguese Heritage', badgeColor: 'bg-amber-100 text-amber-800' },
+  hampi: { emoji: '🏛️', highlight: 'UNESCO Heritage & Ruins', badgeColor: 'bg-amber-100 text-amber-800' },
+  coorg: { emoji: '☕', highlight: 'Coffee Hills & Waterfalls', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  dandeli: { emoji: '🌲', highlight: 'River Rafting & Wildlife', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  goa: { emoji: '🏖️', highlight: 'Beaches & Portuguese Heritage', badgeColor: 'bg-amber-100 text-amber-800' },
+  mumbai: { emoji: '🌆', highlight: 'Skyline, Coast & Heritage', badgeColor: 'bg-sky-100 text-sky-800' },
+  jaipur: { emoji: '🏰', highlight: 'Forts & Royal Architecture', badgeColor: 'bg-amber-100 text-amber-800' },
+  kochi: { emoji: '⛵', highlight: 'Waterfront, Art & Backwaters', badgeColor: 'bg-teal-100 text-teal-800' },
+  delhi: { emoji: '🕌', highlight: 'Monuments, Food & Gardens', badgeColor: 'bg-amber-100 text-amber-800' },
+  hyderabad: { emoji: '🍛', highlight: 'Old City, Biryani & Modern', badgeColor: 'bg-amber-100 text-amber-800' },
+  udaipur: { emoji: '🚣', highlight: 'Lakes & Hilltop Palaces', badgeColor: 'bg-sky-100 text-sky-800' },
+  shillong: { emoji: '💧', highlight: 'Waterfalls & Khasi Culture', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  kolkata: { emoji: '🎭', highlight: 'Art, History & Park Street', badgeColor: 'bg-amber-100 text-amber-800' },
+  mysuru: { emoji: '👑', highlight: 'Palace, Hill Views & Zoo', badgeColor: 'bg-amber-100 text-amber-800' },
+  bengaluru: { emoji: '🌳', highlight: 'Gardens, Galleries & Cafés', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  chandigarh: { emoji: '🏗️', highlight: 'Modernist Design & Lakes', badgeColor: 'bg-sky-100 text-sky-800' },
+  ahmedabad: { emoji: '🧵', highlight: 'Riverfront, Ashram & Food', badgeColor: 'bg-amber-100 text-amber-800' },
+  chennai: { emoji: '🌊', highlight: 'Beaches & Tamil Heritage', badgeColor: 'bg-sky-100 text-sky-800' },
+  visakhapatnam: { emoji: '⚓', highlight: 'Coast & Naval Museums', badgeColor: 'bg-sky-100 text-sky-800' },
+  agra: { emoji: '🤍', highlight: 'Mughal Heritage & Taj Mahal', badgeColor: 'bg-amber-100 text-amber-800' },
+  jaisalmer: { emoji: '🏜️', highlight: 'Golden Fort & Sand Dunes', badgeColor: 'bg-amber-100 text-amber-800' },
+  varanasi: { emoji: '🪔', highlight: 'Ghats, Aarti & Sarnath', badgeColor: 'bg-amber-100 text-amber-800' },
+  amritsar: { emoji: '✨', highlight: 'Golden Temple & Kulcha', badgeColor: 'bg-amber-100 text-amber-800' },
+  bhubaneswar: { emoji: '🛕', highlight: 'Temples, Caves & Crafts', badgeColor: 'bg-amber-100 text-amber-800' },
+  madurai: { emoji: '🕉️', highlight: 'Temple Town & Heritage', badgeColor: 'bg-amber-100 text-amber-800' },
+  bhopal: { emoji: '🏞️', highlight: 'Lakes, Museums & Bhimbetka', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  rishikesh: { emoji: '🧘', highlight: 'Rafting, Yoga & Ghats', badgeColor: 'bg-teal-100 text-teal-800' },
+  leh: { emoji: '🏔️', highlight: 'High Peaks & Monasteries', badgeColor: 'bg-sky-100 text-sky-800' },
+  manali: { emoji: '⛰️', highlight: 'Alpine Valleys & Adventure', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  srinagar: { emoji: '🛶', highlight: 'Dal Lake & Mughal Gardens', badgeColor: 'bg-sky-100 text-sky-800' },
+  darjeeling: { emoji: '🍵', highlight: 'Tea Hills & Toy Train', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  gangtok: { emoji: '🙏', highlight: 'Himalayas & Monasteries', badgeColor: 'bg-sky-100 text-sky-800' },
+  munnar: { emoji: '🍃', highlight: 'Tea Estates & Wildlife', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  alappuzha: { emoji: '🛶', highlight: 'Houseboats & Backwaters', badgeColor: 'bg-teal-100 text-teal-800' },
+  puducherry: { emoji: '🥐', highlight: 'French Quarter & Coast', badgeColor: 'bg-sky-100 text-sky-800' },
+  sawai_madhopur: { emoji: '🐅', highlight: 'Ranthambore Safari & Fort', badgeColor: 'bg-emerald-100 text-emerald-800' },
+  sri_vijaya_puram: { emoji: '🏝️', highlight: 'Islands & Cellular Jail', badgeColor: 'bg-teal-100 text-teal-800' },
 };
 
 const INTEREST_META: Record<string, { label: string; emoji: string }> = {
@@ -40,6 +72,12 @@ const INTEREST_META: Record<string, { label: string; emoji: string }> = {
   adventure: { label: 'Adventure & Trekking', emoji: '🧗' },
   religious: { label: 'Temples & Spiritual', emoji: '🛕' },
   beach: { label: 'Beaches & Coastal', emoji: '🏖️' },
+  culture: { label: 'Art & Culture', emoji: '🎨' },
+  wildlife: { label: 'Wildlife & Parks', emoji: '🐅' },
+  food: { label: 'Food & Markets', emoji: '🍛' },
+  wellness: { label: 'Yoga & Wellness', emoji: '🧘' },
+  science: { label: 'Science & Museums', emoji: '🔭' },
+  modern: { label: 'Modern & Skyline', emoji: '🌆' },
 };
 
 const TRANSPORT_META = [
@@ -72,6 +110,8 @@ export const TripPlannerPage: React.FC = () => {
 
   const [step, setStep] = useState<number>(1);
   const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [destSearch, setDestSearch] = useState<string>('');
+  const [destStateFilter, setDestStateFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,11 +138,26 @@ export const TripPlannerPage: React.FC = () => {
     loadDestinations();
   }, []);
 
-  const loadDestinations = async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadDestinations(destSearch.trim() || undefined, destStateFilter !== 'ALL' ? destStateFilter : undefined);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [destSearch, destStateFilter]);
+
+  const [allStates, setAllStates] = useState<string[]>([]);
+
+  const loadDestinations = async (q?: string, state?: string) => {
     try {
       setLoading(true);
-      const dests = await destinationService.getDestinations();
+      const dests = await destinationService.getDestinations(
+        q || state ? { q, state } : undefined
+      );
       setDestinations(dests);
+      if (!q && !state && dests.length > 0) {
+        const states = Array.from(new Set(dests.map((d) => d.state))).sort();
+        setAllStates(states);
+      }
     } catch (err) {
       console.error('Failed to load destinations', err);
     } finally {
@@ -287,23 +342,55 @@ export const TripPlannerPage: React.FC = () => {
         {/* STEP 1: Destination Selection */}
         {step === 1 && (
           <div className="liquid-glass rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-neutral-800 shadow-sm space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-neutral-800 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-neutral-800 pb-4">
               <div>
                 <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                   <MapPin className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   <span>Choose Your Target Destination</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
-                  Select one of our curated geographical scopes with complete geospatial attraction datasets.
+                  Search across {allStates.length > 0 ? '36' : destinations.length} Indian destinations by city, state, or legacy name (e.g., Port Blair, Bangalore, Mysore, Pondicherry).
                 </p>
               </div>
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                Showing {destinations.length} destination{destinations.length === 1 ? '' : 's'}
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {destinations.map((dest) => {
+            {/* Search & State Filter */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                value={destSearch}
+                onChange={(e) => setDestSearch(e.target.value)}
+                placeholder="Search city, state, or alias (e.g., Jaipur, Leh, Port Blair, Madikeri, Panaji)..."
+                aria-label="Search destinations"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <select
+                value={destStateFilter}
+                onChange={(e) => setDestStateFilter(e.target.value)}
+                aria-label="Filter destinations by state or union territory"
+                className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 sm:w-56"
+              >
+                <option value="ALL">All States / UTs</option>
+                {allStates.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[560px] overflow-y-auto pr-1">
+              {destinations.length === 0 ? (
+                <div className="col-span-full py-10 text-center text-sm text-slate-500 dark:text-neutral-400">
+                  No destinations match &ldquo;{destSearch}&rdquo;. Try another city, state, or alias.
+                </div>
+              ) : destinations.map((dest) => {
                 const meta = DESTINATION_META[dest.id.toLowerCase()] || {
                   emoji: '📍',
-                  highlight: dest.description,
+                  highlight: dest.best_season,
                   badgeColor: 'bg-emerald-100 text-emerald-800',
                 };
                 const isSelected = selectedDestination === dest.id;

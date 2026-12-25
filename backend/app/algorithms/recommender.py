@@ -43,6 +43,24 @@ class MCDMRecommender:
         INTEREST_ALIASES = {
             "religious": "culture_religious",
             "beach": "coastal",
+            "beaches": "coastal",
+            "history": "heritage",
+            "historical": "heritage",
+            "culinary": "food",
+            "street food": "food",
+            "cafes": "food",
+            "yoga": "wellness",
+            "meditation": "wellness",
+            "retreat": "wellness",
+            "safari": "wildlife",
+            "national park": "wildlife",
+            "art": "culture",
+            "museum": "culture",
+            "crafts": "culture",
+            "architecture": "modern",
+            "skyline": "modern",
+            "observatory": "science",
+            "maritime": "science",
         }
         user_set = set()
         for raw_i in user_interests:
@@ -133,8 +151,12 @@ class MCDMRecommender:
         elif breakdown["season_score"] <= 0.40:
             reasons.append(f"Sub-optimal weather conditions in {month_name}")
 
-        if attraction.entry_fee is None:
-            reasons.append("Admission fee unverified / not officially published")
+        prov = getattr(attraction, "provenance", None) or {}
+        is_fee_unknown = (attraction.entry_fee is None) or (prov.get("entry_fee_status") == "unknown")
+        is_rating_unavailable = (attraction.rating is None) or (prov.get("rating_status") == "unavailable")
+
+        if is_fee_unknown:
+            reasons.append("Admission fee unverified — confirm locally")
         elif attraction.entry_fee == 0.0:
             reasons.append("Free admission")
         elif breakdown["budget_score"] >= 0.85:
@@ -142,8 +164,18 @@ class MCDMRecommender:
         else:
             reasons.append(f"Paid admission (₹{int(attraction.entry_fee)}/person)")
 
-        if breakdown["popularity_score"] >= 0.85:
+        if prov.get("is_excursion"):
+            ex_type = "Dedicated excursion" if prov.get("excursion_type") == "dedicated_day_excursion" else "Nearby excursion"
+            reasons.append(ex_type)
+        if prov.get("permit_required"):
+            reasons.append("Permit required")
+        if prov.get("experience_type") == "experience":
+            reasons.append("Local experience")
+
+        if breakdown["popularity_score"] >= 0.85 and not is_rating_unavailable:
             reasons.append("Highly rated marquee landmark")
+        elif breakdown["popularity_score"] >= 0.90:
+            reasons.append("Major landmark (guest rating unavailable)")
 
         return "; ".join(reasons) if reasons else "Recommended based on overall multi-criteria balance."
 
@@ -180,12 +212,19 @@ class MCDMRecommender:
             # 3. Normalized Popularity
             s_pop = min(1.0, max(0.0, float(attr.popularity_score or 0.5)))
 
-            # 4. Normalized Star Rating (Rating / 5.0)
-            s_rating = min(1.0, max(0.0, float(attr.rating or 4.0) / 5.0))
+            prov = getattr(attr, "provenance", None) or {}
+            is_fee_unknown = (attr.entry_fee is None) or (prov.get("entry_fee_status") == "unknown")
+            is_rating_unavailable = prov.get("rating_status") == "unavailable"
 
-            # 5. Budget Affordability
+            # 4. Normalized Star Rating (Rating / 5.0); neutral prior 0.75 when explicitly marked unavailable
+            if is_rating_unavailable:
+                s_rating = 0.75
+            else:
+                s_rating = min(1.0, max(0.0, float(attr.rating or 4.0) / 5.0))
+
+            # 5. Budget Affordability (neutral prior 0.75 if fee unknown)
             s_budget = self.compute_budget_score(
-                float(attr.entry_fee) if attr.entry_fee is not None else None,
+                None if is_fee_unknown else float(attr.entry_fee),
                 request.total_budget,
                 request.number_of_days,
                 request.party_size,

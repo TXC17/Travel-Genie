@@ -225,9 +225,28 @@ export const DayScheduleCard: React.FC<DayScheduleCardProps> = ({ day }) => {
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                       {item.attraction.name}
                     </h4>
-                    <span className="text-xs px-2.5 py-0.5 bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 rounded-full capitalize border border-transparent dark:border-neutral-800">
-                      {item.attraction.category}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(item.attraction.provenance as Record<string, any> | undefined)?.is_excursion && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 rounded-full border border-sky-200 dark:border-sky-800">
+                          {(item.attraction.provenance as Record<string, any>)?.excursion_type === 'dedicated_day_excursion'
+                            ? 'Dedicated Excursion'
+                            : 'Nearby Excursion'}
+                        </span>
+                      )}
+                      {(item.attraction.provenance as Record<string, any> | undefined)?.permit_required && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 rounded-full border border-amber-200 dark:border-amber-800">
+                          Permit Required
+                        </span>
+                      )}
+                      {(item.attraction.provenance as Record<string, any> | undefined)?.experience_type === 'experience' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 rounded-full border border-purple-200 dark:border-purple-800">
+                          Experience
+                        </span>
+                      )}
+                      <span className="text-xs px-2.5 py-0.5 bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 rounded-full capitalize border border-transparent dark:border-neutral-800">
+                        {item.attraction.category}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-neutral-400 mt-2">

@@ -461,7 +461,12 @@ class AccommodationService:
                 budget_fit_score = 0.85
 
             # Rating score (Honest: neutral 0.70 if unrated, never assume 5.0 or 0.0)
-            has_valid_rating = acc.rating is not None and acc.rating > 0.0
+            prov_dict = acc.provenance if isinstance(acc.provenance, dict) else {}
+            has_valid_rating = (
+                acc.rating is not None
+                and acc.rating > 0.0
+                and prov_dict.get("rating_status") != "unavailable"
+            )
             if has_valid_rating:
                 rating_score = round(min(max(acc.rating / 5.0, 0.0), 1.0), 3)
             else:

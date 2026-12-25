@@ -112,6 +112,10 @@ def seed_database(db: Session) -> Dict[str, Any]:
                         .first()
                     )
                     if not existing:
+                        prov_data = m_data.get("provenance") or {
+                            "source": "India Meteorological Department (IMD) Climate Normals & State Tourism Advisories",
+                            "verification_date": "2026-08",
+                        }
                         s_record = SeasonalData(
                             destination_id=dest_id,
                             month=month_num,
@@ -122,10 +126,7 @@ def seed_database(db: Session) -> Dict[str, Any]:
                             crowd_demand=m_data["crowd_demand"],
                             water_sports_available=m_data.get("water_sports", True),
                             advisory_notice=m_data.get("advisory"),
-                            provenance={
-                                "source": "India Meteorological Department (IMD) Climate Normals & State Tourism Advisories",
-                                "verification_date": "2026-08"
-                            }
+                            provenance=prov_data,
                         )
                         db.add(s_record)
                         stats["seasonal_records"] += 1
@@ -133,7 +134,7 @@ def seed_database(db: Session) -> Dict[str, Any]:
     # 5. Seed Attractions across destination files
     attractions_dir = data_dir / "attractions"
     if attractions_dir.exists():
-        for attr_file in attractions_dir.glob("*.json"):
+        for attr_file in sorted(attractions_dir.glob("*.json")):
             dest_code = attr_file.stem
             stats["attractions_by_destination"][dest_code] = 0
             with open(attr_file, "r", encoding="utf-8") as f:
